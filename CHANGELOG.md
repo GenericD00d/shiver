@@ -3,6 +3,13 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Security
+
+- `cookie` 0.18.3 and `url` 2.5.9 (RUSTSEC-2026-0594: private cookie nonces could repeat after a
+  fork; RUSTSEC-2026-0592: a stack overflow in `Url::origin()` on nested `blob:` URLs). Lockfile only.
+
 ## 0.2.9 (2026-11-14)
 
 ### Changed
