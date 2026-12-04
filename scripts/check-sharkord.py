@@ -26,9 +26,9 @@ import subprocess
 import sys
 import tempfile
 
-# The Sharkord commit the bridges were last checked against (client 0.0.28). Bump it after checking
+# The Sharkord commit the bridges were last checked against (client 0.0.33). Bump it after checking
 # the bridges against a newer release.
-SHARKORD_REF = "230a74b4034b6d6d35b28ab28c6678cb37a24d01"
+SHARKORD_REF = "95fb76101d0cdd572b87f0e45fe09e50e9e581dd"
 SHARKORD_REPO = "https://github.com/sharkord/sharkord"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

@@ -10,6 +10,11 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 - `cookie` 0.18.3 and `url` 2.5.9 (RUSTSEC-2026-0594: private cookie nonces could repeat after a
   fork; RUSTSEC-2026-0592: a stack overflow in `Url::origin()` on nested `blob:` URLs). Lockfile only.
 
+### Changed
+
+- The bridges and the companion plugin are checked against Sharkord 0.0.33 (`scripts/check-sharkord.py`'s
+  `SHARKORD_REF`). Nothing they rely on changed, and the desktop api is the same.
+
 ## 0.2.9 (2026-11-14)
 
 ### Changed
