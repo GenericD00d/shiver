@@ -12,7 +12,7 @@ members = [
 
 # Every crate inherits this; Android also needs it in its tauri.conf.json (scripts/check-version.py).
 [workspace.package]
-version = "0.2.9"
+version = "0.2.10"
 edition = "2021"
 rust-version = "1.90"
 
