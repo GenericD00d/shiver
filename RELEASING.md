@@ -36,6 +36,11 @@ The companion plugin is versioned separately. It installs separately and its
 `plugin/manifest.json` version is its own, bumped when the plugin changes rather than to match an
 app release.
 
+**A published version is never deleted or replaced.** A bad release is fixed by the next version.
+Checksums only prove a download matches its own release, so "same version, same bytes" is the one
+guarantee left; reusing a number breaks it. A tag ruleset on `v*` (Settings, Rules) blocks
+deleting or moving a release tag.
+
 ## Keys
 
 They protect different things and neither substitutes for the other.
