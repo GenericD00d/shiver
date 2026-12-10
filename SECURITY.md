@@ -91,7 +91,9 @@ Roughly, anything that breaks one of the boundaries Shiver claims:
   that server in a dialog the page cannot draw over; a log out or removal forgets the answer. The
   one exception is the microphone for the page holding your call, which may have it again while
   hidden (a call can ask anew), and only once you said yes. A stream a page started on screen keeps
-  running when you switch away, as a call must. WebKitGTK on Linux refuses.
+  running when you switch away, as a call must. WebKitGTK on Linux refuses. On Windows, if Shiver
+  can't put its camera, microphone and download handlers on a page, it closes the page and says so
+  rather than leave WebView2's own answers in charge.
 - **Which server holds your call is each page's own word.** Shiver keeps one call across servers
   from what each page reports about itself, so a server on screen can claim a call it is not in.
   Every other server then refuses to join voice, and the mute shortcut acts on the claimant, until
