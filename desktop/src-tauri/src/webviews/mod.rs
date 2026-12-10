@@ -767,9 +767,7 @@ fn build_page_webview(
 
     let webview = window.add_child(builder, position, size)?;
 
-    crate::permissions::gate(window.app_handle(), &webview, entry);
-
-    Ok(())
+    crate::permissions::gate(window.app_handle(), &webview, entry)
 }
 
 /// The bridge, preceded by this entry's own config. Nothing about any other server goes in. Only

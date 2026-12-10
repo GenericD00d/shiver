@@ -76,7 +76,13 @@ pub fn forget_consents(app: &AppHandle) -> Result<usize> {
 
 /// Only WebView2 asks.
 #[cfg(not(windows))]
-pub fn gate(_app: &AppHandle, _webview: &tauri::Webview, _entry: &crate::model::ServerEntry) {}
+pub fn gate(
+    _app: &AppHandle,
+    _webview: &tauri::Webview,
+    _entry: &crate::model::ServerEntry,
+) -> Result<()> {
+    Ok(())
+}
 
 #[cfg(windows)]
 mod webview2 {
@@ -124,9 +130,14 @@ mod webview2 {
     /// Answers this page's camera and microphone requests and refuses its downloads while hidden,
     /// and forgets what its profile saved before (off this thread, as that waits on the main
     /// thread).
-    pub fn gate(app: &AppHandle, webview: &tauri::Webview, entry: &ServerEntry) {
+    ///
+    /// Fails closed: a page whose handlers can't be registered would fall back to WebView2's own
+    /// answers, so it's closed and the user told, and the next visit tries again.
+    pub fn gate(app: &AppHandle, webview: &tauri::Webview, entry: &ServerEntry) -> Result<()> {
         let (app, entry_id, origin) = (app.clone(), entry.id.clone(), entry.origin.clone());
         let (downloads_app, downloads_id) = (app.clone(), entry_id.clone());
+        let (failed_app, failed_page, failed_origin) =
+            (app.clone(), webview.clone(), origin.clone());
 
         let registered = webview.with_webview(move |platform| unsafe {
             let downloads =
@@ -170,12 +181,27 @@ mod webview2 {
                 core.cast::<ICoreWebView2_4>()?
                     .add_DownloadStarting(&downloads, &mut token)
             }) {
-                log::warn!("could not gate a page's camera and downloads: {error}");
+                fail_closed(
+                    &failed_app,
+                    &failed_page,
+                    &failed_origin,
+                    &error.to_string(),
+                );
             }
         });
 
         if let Err(error) = registered {
-            log::warn!("could not gate a page's camera and downloads: {error}");
+            fail_closed(
+                webview.app_handle(),
+                webview,
+                &entry.origin,
+                &error.to_string(),
+            );
+
+            return Err(Error::Webview(format!(
+                "Shiver couldn't guard {}'s camera, microphone and downloads, so it wasn't opened.",
+                entry.origin
+            )));
         }
 
         let webview = webview.clone();
@@ -185,6 +211,30 @@ mod webview2 {
                 log::warn!("could not forget saved camera and microphone answers: {error}");
             }
         });
+
+        Ok(())
+    }
+
+    /// Closes a page that couldn't be gated, and says so in a dialog the page can't draw over.
+    fn fail_closed(app: &AppHandle, webview: &tauri::Webview, origin: &str, error: &str) {
+        log::error!("could not gate {origin}'s camera and downloads, so it was closed: {error}");
+
+        if let Err(error) = webview.close() {
+            log::error!("could not close {origin}'s ungated page: {error}");
+        }
+
+        let mut dialog = app
+            .dialog()
+            .message(format!(
+                "Shiver couldn't guard {origin}'s camera, microphone and downloads, so it closed                  the page. Open the server again to retry."
+            ))
+            .title("Page closed");
+
+        if let Ok(window) = webviews::main_window(app) {
+            dialog = dialog.parent(&window);
+        }
+
+        dialog.show(|_| {});
     }
 
     /// `Some` answers at once; `None` asks the user.
