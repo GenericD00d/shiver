@@ -3,7 +3,7 @@
 
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Webview, Window};
 
-use super::{ActiveServer, BELL_SIZE, DM_LIST_WIDTH, POPUP_SIZE, RAIL_WIDTH};
+use super::{ActiveServer, BELL_SIZE, DM_LIST_WIDTH, NOTICE_SIZE, POPUP_SIZE, RAIL_WIDTH};
 use crate::error::Result;
 
 pub(super) fn logical_size(window: &Window) -> Result<LogicalSize<f64>> {
@@ -78,4 +78,36 @@ pub(super) fn place(
     webview.set_size(size)?;
 
     Ok(())
+}
+
+/// The fullscreen notice, centred at the top of the whole window.
+pub(super) fn notice_rect(window: &Window) -> Result<(LogicalPosition<f64>, LogicalSize<f64>)> {
+    Ok(notice_rect_in(logical_size(window)?.width))
+}
+
+fn notice_rect_in(window_width: f64) -> (LogicalPosition<f64>, LogicalSize<f64>) {
+    let width = NOTICE_SIZE.0.min(window_width.max(0.0));
+
+    (
+        LogicalPosition::new(((window_width - width) / 2.0).max(0.0), 16.0),
+        LogicalSize::new(width, NOTICE_SIZE.1),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_notice_is_centred_at_the_top_and_fits_the_window() {
+        let (position, size) = notice_rect_in(1200.0);
+
+        assert_eq!(size.width, NOTICE_SIZE.0);
+        assert_eq!(position.x, (1200.0 - NOTICE_SIZE.0) / 2.0);
+        assert_eq!(position.y, 16.0);
+
+        let (position, size) = notice_rect_in(200.0);
+
+        assert_eq!((position.x, size.width), (0.0, 200.0));
+    }
 }

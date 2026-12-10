@@ -4,12 +4,13 @@ import ReactDOM from 'react-dom/client';
 
 import { App } from './App';
 import { Bell } from './Bell';
+import { FullscreenNotice } from './FullscreenNotice';
 import { NotificationsPopup } from './NotificationsPopup';
 // the look both clients share, first, so each app's own styles can build on it
 import '../../shared/web/components/ui.css';
 import './styles.css';
 
-/** One bundle serves the shell, the bell and the feed; the webview label picks which. */
+/** One bundle serves the shell, the bell, the feed and the fullscreen notice; the webview label picks which. */
 const label = (() => {
   try {
     return getCurrentWebview().label;
@@ -20,7 +21,8 @@ const label = (() => {
 
 const views: Record<string, () => React.ReactElement> = {
   overlay: Bell,
-  popup: NotificationsPopup
+  popup: NotificationsPopup,
+  'fullscreen-notice': FullscreenNotice
 };
 
 const View = views[label] ?? App;
@@ -34,8 +36,8 @@ window.addEventListener('dragover', (event) => {
 });
 window.addEventListener('drop', (event) => event.preventDefault());
 
-if (label === 'overlay') {
-  // only the bell floats over a server page; the popup is an opaque panel
+if (label === 'overlay' || label === 'fullscreen-notice') {
+  // the bell and the fullscreen notice float over a server page; the popup is an opaque panel
   document.documentElement.classList.add('overlay-root');
 }
 

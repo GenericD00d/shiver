@@ -104,6 +104,18 @@ session, so the page gets no seed and `sync` no connection, and the page's own r
 (`reconnect.ts`) leaves the connect form alone. Signing in with Shiver's form, or on the page,
 clears it. Not yet tried on a device.
 
+## 2026-12-10: Shiver's own notice over a fullscreen page
+
+**Why:** a review found that a page in real fullscreen covers Shiver's rail and bell with nothing of
+Shiver's showing, so a hostile server could draw a copy of the rail, an "add server" dialog or
+another server's sign-in. Browsers counter this with an exit notice the page can't cover; embedded
+webviews leave it to the host.
+
+**What:** entering fullscreen (`set_page_fullscreen`) adds a `fullscreen-notice` webview above the
+page for four seconds: the server's host, and "Press Esc to exit". It's a separate webview, added
+after the page, so the page can't draw over it; it takes no commands and the origin comes in its
+URL. Not done: showing it again when the pointer reaches the top edge, as browsers do.
+
 ## Open items
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
