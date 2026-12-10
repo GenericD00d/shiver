@@ -75,7 +75,7 @@ SECURITY.md explains why each one matters.
 |---|---|---|
 | Every webview boundary compares origins with `is_same_origin`, and every address goes through `normalize_origin` | `shared/shiver-core/src/origin.rs` | Its tests |
 | https only, with no exemption for localhost or private addresses | `normalize_origin`, `sign_in` | `origin.rs` and `login.rs` tests |
-| Shiver's own http calls never follow a redirect, and read bounded bodies | `shared/shiver-core/src/http.rs` | Review |
+| Shiver's own http calls never follow a redirect, and read bounded bodies | `shared/shiver-core/src/http.rs` | `a_redirect_is_returned_not_followed`, `bodies_past_the_limit_are_refused_declared_or_not` |
 | Tokens and passwords live only in the OS keychain or the Android Keystore store, keyed by rail-entry id; never in `servers.json`, a log or an error message | `desktop/src-tauri/src/secrets.rs`, `mobile/plugins/tauri-plugin-shiver-secrets/` | Review |
 | A session never reaches a webview's storage: the shim serves it from memory | `shared/web/session.ts` | `shared/web/session.test.ts` |
 | The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame` |
