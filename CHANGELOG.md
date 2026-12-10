@@ -3,6 +3,14 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Security
+
+- When a server's page goes full screen on desktop, Shiver now shows a notice above it for a few
+  seconds naming the server and saying Esc exits, since the page then covers Shiver's rail and
+  could draw a copy of it.
+
 ## 0.2.10 (2026-12-04)
 
 ### Security
