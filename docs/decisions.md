@@ -38,6 +38,8 @@ command and hook.
 
 ## 2026-09-24: Servers are checked against Mozilla's roots only
 
+On desktop, superseded on 2026-10-10 (below); still true on Android.
+
 **Why:** see [SECURITY.md](../SECURITY.md#design-decisions-worth-knowing).
 
 **Consequences:** a server behind a private CA does not connect, even if the machine trusts it. The
@@ -50,6 +52,18 @@ copies of the others.
 
 **Consequences:** `plugin/server/index.js` is long and divided into sections. A test fails if it
 imports anything local.
+
+## 2026-10-10: On desktop, also trust the OS's certificates
+
+**Why:** a server's page in its webview already trusts the OS trust store, so a server behind a
+private CA the machine trusts loaded, but Shiver's own sign-in and watcher refused it. Commit
+b44f00c (the 6 October audit fixes) turned on `rustls-tls-native-roots` for reqwest and
+tokio-tungstenite in the desktop crate. Supersedes the 2026-09-24 entry for desktop; it adds no
+exposure the webviews didn't already have. Recorded on 2026-12-10, when a review found SECURITY.md
+still said Mozilla's roots only; the owner confirmed the behaviour is intended.
+
+**Consequences:** desktop trusts Mozilla's roots and the OS store. Android keeps the bundled roots
+only, so a private-CA server can't be signed in to there.
 
 ## 2026-11-13: Follow the Shiver standard
 
