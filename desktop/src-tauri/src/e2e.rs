@@ -104,11 +104,12 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
         opened.and(if after == before { Ok(()) } else { Err(format!("{before} webviews became {after}")) }),
     );
 
+    // srcdoc: Sharkord serves its own page sandboxed, which would hide the frame from this check
     report(
         "an iframe of the same origin gets no bridge",
         settle(
             &page,
-            "const f = document.createElement('iframe'); f.src = '/?shiver-e2e-frame'; \
+            "const f = document.createElement('iframe'); f.srcdoc = '<p>frame</p>'; \
              f.onload = () => { try { const w = f.contentWindow; \
              done(w.__SHIVER__ === undefined && w.__SHIVER_DRAIN__ === undefined ? 'none' : 'present'); } \
              catch (e) { done('unreadable: ' + e); } }; document.body.appendChild(f);",
