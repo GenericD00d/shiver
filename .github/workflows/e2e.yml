@@ -1,0 +1,91 @@
+# The desktop app against a real Sharkord, at the release the bridges were last checked against
+# (`SHARKORD_REF` in scripts/check-sharkord.py). A debug build with the `e2e` feature adds the server,
+# opens its page and checks the isolation from inside it (desktop/src-tauri/src/e2e.rs). Shiver only
+# connects over https, so Caddy serves Sharkord on https://localhost:8443 with its own CA, trusted
+# for the run.
+name: End to end
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SHARKORD_VERSION: 0.0.33
+  # sharkord-linux-x64 in that release's release.json
+  SHARKORD_SHA256: 858ec4173babc99fe9bc669c9812f3aafd66936a1d95d6791b5f61ef03f2e7b2
+
+jobs:
+  desktop:
+    name: Desktop against Sharkord (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: 1.98.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: desktop-e2e
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+            xvfb dbus caddy
+          sudo systemctl stop caddy || true
+
+      - name: Build the app with the probe
+        run: |
+          (cd desktop && bun install --frozen-lockfile && bun run build)
+          cargo build -p shiver --features e2e,tauri/custom-protocol
+
+      - name: Start Sharkord
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/sharkord" \
+            "https://github.com/sharkord/sharkord/releases/download/v$SHARKORD_VERSION/sharkord-linux-x64"
+          echo "$SHARKORD_SHA256  $RUNNER_TEMP/sharkord" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/sharkord"
+          mkdir -p "$RUNNER_TEMP/sharkord-data"
+          cd "$RUNNER_TEMP"
+          SHARKORD_DATA_PATH="$RUNNER_TEMP/sharkord-data" SHARKORD_HOST=127.0.0.1 SHARKORD_PORT=4991 \
+            nohup ./sharkord > sharkord.log 2>&1 &
+          for _ in $(seq 60); do curl -fs http://127.0.0.1:4991/healthz > /dev/null && exit 0; sleep 1; done
+          cat sharkord.log; exit 1
+
+      - name: Serve it over https
+        run: |
+          export XDG_DATA_HOME="$RUNNER_TEMP/caddy"
+          printf '%s\n' '{' 'admin off' 'skip_install_trust' 'auto_https disable_redirects' '}' \
+            'localhost:8443 {' 'tls internal' 'reverse_proxy 127.0.0.1:4991' '}' > "$RUNNER_TEMP/Caddyfile"
+          nohup caddy run --adapter caddyfile --config "$RUNNER_TEMP/Caddyfile" > "$RUNNER_TEMP/caddy.log" 2>&1 &
+          root="$XDG_DATA_HOME/caddy/pki/authorities/local/root.crt"
+          for _ in $(seq 30); do [ -f "$root" ] && break; sleep 1; done
+          sudo cp "$root" /usr/local/share/ca-certificates/caddy-e2e.crt
+          sudo update-ca-certificates
+          for _ in $(seq 30); do curl -fs https://localhost:8443/healthz > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/caddy.log"; exit 1
+
+      - name: Run the probe
+        env:
+          SHIVER_E2E_ORIGIN: https://localhost:8443
+          LANG: en_GB.UTF-8
+        run: timeout 300 dbus-run-session -- xvfb-run -a target/debug/shiver
+
+      - name: Logs
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/sharkord.log" || true
+          cat "$RUNNER_TEMP/caddy.log" || true
+          find ~/.local/share/com.shiver.client -name '*.log' -exec tail -n 100 {} + || true

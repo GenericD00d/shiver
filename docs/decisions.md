@@ -104,7 +104,23 @@ session, so the page gets no seed and `sync` no connection, and the page's own r
 (`reconnect.ts`) leaves the connect form alone. Signing in with Shiver's form, or on the page,
 clears it. Not yet tried on a device.
 
+## 2026-12-11: The end-to-end check runs inside the app
+
+**Why:** server pages are child webviews in one window, which WebDriver doesn't reach. A probe built
+in with the `e2e` feature evaluates in the page through the same `eval_with_callback` the drain uses,
+so it sees what a page sees. It never ships: releases don't build the feature.
+
+**Consequences:** CI runs it on Linux only, against Sharkord at the release the bridges match, served
+by Caddy with its own CA, which the runner trusts. It needs no account, so it checks the isolation
+but not yet the selectors a signed-in page shows (SHV-4) or the fullscreen notice.
+
 ## Open items
+
+- **Servers are trusted through the OS store too.** The desktop crate turns on reqwest's
+  `rustls-tls-native-roots`, which Cargo's feature unification also gives the shared client, so the
+  desktop app trusts both Mozilla's roots and the OS store for servers, against the 2026-09-24
+  decision. The end-to-end check relies on it to trust Caddy's CA; fixing it means giving the probe
+  its own root.
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
   ship until Shiver answers those requests itself. See SECURITY.md.

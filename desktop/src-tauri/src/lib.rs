@@ -3,6 +3,8 @@ mod badges;
 mod commands;
 mod deep_link;
 mod drain;
+#[cfg(feature = "e2e")]
+mod e2e;
 mod error;
 mod feed;
 mod hotkey;
@@ -212,6 +214,8 @@ pub fn run() {
 
             update::start(handle);
             deep_link::start(handle);
+            #[cfg(feature = "e2e")]
+            e2e::start(handle);
 
             Ok(())
         })

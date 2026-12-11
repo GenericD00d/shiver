@@ -73,7 +73,8 @@ scripts/check-sharkord.py  checks Sharkord still has the test ids, storage keys,
                            and the plugin's client half match (`SHARKORD_REF`, the commit last checked against;
                            `--latest` for its default branch)
 .github/workflows/checks.yml  CI; audit.yml: the dependency audit, on every push and weekly;
-                              sharkord.yml: the Sharkord check against its latest, weekly
+                              sharkord.yml: the Sharkord check against its latest, weekly;
+                              e2e.yml: the desktop app against a real Sharkord, behind Caddy
 ```
 
 ## Modules
@@ -240,6 +241,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     pages: `push_visibility`, `push_theme`, `push_voice_lock`, `push_muted`, `push_notify_level`,
     `run_voice_action`, `mark_all_read`); `links` (`ask_to_open`: a native dialog before a page's
     link opens).
+- **`e2e`** (only with the `e2e` feature, never in a release): with `SHIVER_E2E_ORIGIN` set, adds that
+  server, opens its page and checks the isolation from inside it, then exits. Run by `e2e.yml`.
 - **`drain`**: polls pages' `__SHIVER_DRAIN__`.
   - Pages on screen, connecting or in a call are polled every 0.75 s, the rest about every 2 s. An
     unchanged page answers null.
