@@ -46,9 +46,9 @@ They protect different things and neither substitutes for the other.
 | Where the public half lives | `pubkey` in `desktop/src-tauri/tauri.conf.json`, compiled into every binary | inside every APK ever shipped |
 | Where the private half lives | one machine, outside the repo | `keystore.properties` → a `.jks`, outside the repo |
 | Passed to the build by | `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | `keystore.properties` at the Android project root |
-| It stops | a bad release installing itself on someone's machine | an APK from anyone else replacing Shiver on a phone |
-| If it leaks | an attacker can sign an update — but still has to publish it where the updater looks | an attacker can build an APK that overwrites Shiver on any device that sideloads it |
-| If it is lost | **no existing desktop install can ever be updated again** | **no existing Android install can ever be updated again** |
+| It stops | a bad release installing itself on someone's machine, and server managers installing a manager, plugin or companion plugin release nobody signed | an APK from anyone else replacing Shiver on a phone |
+| If it leaks | an attacker can sign an update, or a release the server manager installs as root — but still has to publish it where those look | an attacker can build an APK that overwrites Shiver on any device that sideloads it |
+| If it is lost | **no existing desktop install can ever be updated again**, and managers need a release with a new key installed by hand | **no existing Android install can ever be updated again** |
 
 The last row is covered in [If a key is lost or leaked](#if-a-key-is-lost-or-leaked).
 
@@ -155,8 +155,18 @@ version, so rename it on the way into the release — `Shiver_<version>_arm64.ap
 release so far.
 
 **The companion plugin** is published as `shiver-plugin-<version>.zip` with a `SHA256SUMS.txt`
-beside it. The server manager installs it from there, so those names are a contract (see
-[docs/standards.md](docs/standards.md#contracts-between-the-repos)).
+beside it, and `SHA256SUMS.txt.minisig`, its signature by the desktop update key. The server manager
+installs it from there, and refuses a release without that signature, so those names are a contract
+(see [docs/standards.md](docs/standards.md#contracts-between-the-repos)). From `desktop/`:
+
+```bash
+bun x tauri signer sign -f /path/to/shiver.key SHA256SUMS.txt   # writes SHA256SUMS.txt.sig
+mv SHA256SUMS.txt.sig SHA256SUMS.txt.minisig
+gh release upload v<version> SHA256SUMS.txt.minisig
+```
+
+The desktop update key is the one key for the whole Shiver family: the manager and both plugins sign
+their checksum files with it too, and the manager checks each one against the same public key.
 
 ### What is deliberately not signed
 
