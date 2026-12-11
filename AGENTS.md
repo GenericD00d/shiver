@@ -48,6 +48,9 @@ cargo test --workspace
 python3 scripts/check-sharkord.py            # Sharkord still has what the bridges match
 ```
 
+The end-to-end probe (`desktop/src-tauri/src/e2e.rs`, the `e2e` feature) runs the desktop app
+against a real Sharkord in CI: `.github/workflows/e2e.yml`, whose steps also work by hand on Linux.
+
 The bridges are compiled into the Rust crates with `include_str!`, so build them before any cargo
 command or the crates compile against placeholders. Run the desktop app with
 `cd desktop && bun run app`. Building the Android app is in [README.md](README.md#building), and
@@ -74,12 +77,13 @@ SECURITY.md explains why each one matters.
 | Rule | Enforced in | Tested by |
 |---|---|---|
 | Every webview boundary compares origins with `is_same_origin`, and every address goes through `normalize_origin` | `shared/shiver-core/src/origin.rs` | Its tests |
+| A server page can't leave its origin or open a window | `on_navigation` and `on_new_window` in `desktop/src-tauri/src/webviews/mod.rs` | The end-to-end probe |
 | https only, with no exemption for localhost or private addresses | `normalize_origin`, `sign_in` | `origin.rs` and `login.rs` tests |
 | Shiver's own http calls never follow a redirect, and read bounded bodies | `shared/shiver-core/src/http.rs` | Review |
 | Tokens and passwords live only in the OS keychain or the Android Keystore store, keyed by rail-entry id; never in `servers.json`, a log or an error message | `desktop/src-tauri/src/secrets.rs`, `mobile/plugins/tauri-plugin-shiver-secrets/` | Review |
 | A session never reaches a webview's storage: the shim serves it from memory | `shared/web/session.ts` | `shared/web/session.test.ts` |
-| The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame` |
-| Commands are taken only from Shiver's own webviews. Server pages get no capability | `only_shiver_chrome` in `desktop/src-tauri/src/lib.rs`, `only_home` in `mobile/src-tauri/src/lib.rs` | `shivers_own_webviews_stay_on_its_exact_origin` |
+| The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame`, the end-to-end probe |
+| Commands are taken only from Shiver's own webviews. Server pages get no capability | `only_shiver_chrome` in `desktop/src-tauri/src/lib.rs`, `only_home` in `mobile/src-tauri/src/lib.rs` | `shivers_own_webviews_stay_on_its_exact_origin`, the end-to-end probe |
 | What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | Review |
 | Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | Review |
 | A link a page hands over opens only after a native dialog, or a site trusted from that same server | `shared/shiver-core/src/links.rs` | Its tests |
