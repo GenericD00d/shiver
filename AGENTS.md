@@ -85,7 +85,7 @@ SECURITY.md explains why each one matters.
 | A link a page hands over opens only after a native dialog, or a site trusted from that same server | `shared/shiver-core/src/links.rs` | Its tests |
 | The Android seed is accepted only with the per-launch, per-origin key, and never leaves in a URL | `mobile/src-tauri/src/webview.rs`, `mobile/bridge/document-start.ts` | `seed_keys_are_per_origin`, `a_seed_never_leaves_in_a_url` |
 | The plugin sends push wake-ups only to vetted public addresses, pinned, on port 443 | `isPrivateAddress`, `vetEndpoint` and `deliver` in `plugin/server/index.js` | `plugin/test/plugin.test.js` |
-| The plugin's client half never turns stored text into markup | `plugin/client/index.js` | Review |
+| The plugin's client half never turns stored text into markup | `plugin/client/index.js` | `plugin/test/client.test.js` |
 
 ## Conventions
 
