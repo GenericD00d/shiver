@@ -104,15 +104,16 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
         opened.and(if after == before { Ok(()) } else { Err(format!("{before} webviews became {after}")) }),
     );
 
-    // srcdoc: Sharkord serves its own page sandboxed, which would hide the frame from this check
+    // an empty frame shares the page's origin and is readable at once; Sharkord's own page is served
+    // sandboxed and its CSP stops srcdoc loading, either of which would hide the frame from the check
     report(
         "an iframe of the same origin gets no bridge",
         settle(
             &page,
-            "const f = document.createElement('iframe'); f.srcdoc = '<p>frame</p>'; \
-             f.onload = () => { try { const w = f.contentWindow; \
+            "const f = document.createElement('iframe'); document.body.appendChild(f); \
+             setTimeout(() => { try { const w = f.contentWindow; \
              done(w.__SHIVER__ === undefined && w.__SHIVER_DRAIN__ === undefined ? 'none' : 'present'); } \
-             catch (e) { done('unreadable: ' + e); } }; document.body.appendChild(f);",
+             catch (e) { done('unreadable: ' + e); } }, 1000);",
             "\"none\"",
         )
         .await,
