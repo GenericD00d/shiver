@@ -19,6 +19,7 @@
 const JOIN_PATH = 'others.joinServer';
 const MESSAGE_PATH = 'messages.onNew';
 const CONVERSATION_PATH = 'dms.onConversationUpdate';
+const READ_PATH = 'channels.onReadStateUpdate';
 const DMS_PATH = 'dms.get';
 const INSTALLED = Symbol.for('shiver.messages');
 /** the closed conversations, on `window` so that every bridge script in the page reads one list */
@@ -38,6 +39,8 @@ type Watch = {
   onDmTimes: (times: Map<number, number>) => void;
   /** a conversation was closed, or one closed came back */
   onClosedChanged?: () => void;
+  /** a channel was read to the end, on this device or any other of the user's */
+  onRead?: (channelId: number) => void;
 };
 
 type ClosedWindow = { [CLOSED]?: Map<number, number> };
@@ -109,7 +112,7 @@ export const noteClosed = (data: unknown, closed: Map<number, number>) => {
   return changed;
 };
 
-export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch) {
+export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead }: Watch) {
   const native = window.WebSocket as (typeof WebSocket & { [INSTALLED]?: true }) | undefined;
 
   if (!native || native[INSTALLED]) return;
@@ -125,6 +128,8 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch
     messages: Set<unknown>;
     /** its `dms.onConversationUpdate` subscription ids */
     conversations: Set<unknown>;
+    /** its `channels.onReadStateUpdate` subscription ids */
+    reads: Set<unknown>;
     /** the page's join, until it is answered */
     join: unknown;
     /** the join listed the conversations, so `dms.get` is not needed */
@@ -145,6 +150,7 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch
     const state: SocketState = {
       messages: new Set(),
       conversations: new Set(),
+      reads: new Set(),
       join: null,
       listed: false,
       question: null
@@ -173,6 +179,8 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch
           take(data);
         } else if (state.conversations.has(frame.id)) {
           take([data]);
+        } else if (state.reads.has(frame.id)) {
+          if (Number.isSafeInteger(data?.channelId) && data?.count === 0) onRead?.(data.channelId as number);
         } else if (state.messages.has(frame.id)) {
           const channelId = data?.channelId;
           const at = time(data?.createdAt);
@@ -198,7 +206,10 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch
 
     if (
       typeof data === 'string' &&
-      (data.includes(JOIN_PATH) || data.includes(MESSAGE_PATH) || data.includes(CONVERSATION_PATH))
+      (data.includes(JOIN_PATH) ||
+        data.includes(MESSAGE_PATH) ||
+        data.includes(CONVERSATION_PATH) ||
+        data.includes(READ_PATH))
     ) {
       for (const frame of frames(data)) {
         const path = frame.params?.path;
@@ -212,6 +223,8 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged }: Watch
           socket.listed = false;
         } else if (frame.method === 'subscription' && path === CONVERSATION_PATH) {
           state().conversations.add(frame.id);
+        } else if (frame.method === 'subscription' && path === READ_PATH) {
+          state().reads.add(frame.id);
         } else if (frame.method === 'subscription' && path === MESSAGE_PATH) {
           const socket = state();
 

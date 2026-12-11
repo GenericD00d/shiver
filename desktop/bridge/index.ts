@@ -84,13 +84,16 @@ function install(shiver: ShiverConfig) {
   const queue: QueuedNotification[] = [];
   const openQueue: string[] = [];
   const muteQueue: QueuedMute[] = [];
+  /** channels read to the end since the last drain, here or on another device */
+  const readQueue = new Set<number>();
 
   watchDmActivity({
     onMessage: dms.noteMessage,
     onDmTimes: (times) => {
       for (const [channelId, at] of times) dms.noteMessage(channelId, at);
     },
-    onClosedChanged: dms.closedChanged
+    onClosedChanged: dms.closedChanged,
+    onRead: (channelId) => readQueue.add(channelId)
   });
 
   installExternalLinks((href) => openQueue.push(href));
@@ -130,6 +133,7 @@ function install(shiver: ShiverConfig) {
     const drained = {
       notifications: resolveDmChannels(queue, state).splice(0),
       mutes: muteQueue.splice(0),
+      readChannels: [...readQueue],
       markAllRead,
       dms: dms.take(),
       syncedMutes,
@@ -150,6 +154,7 @@ function install(shiver: ShiverConfig) {
       viewingChannelId: openDmChannelId(state) ?? (typeof state.selectedChannelId === 'number' ? state.selectedChannelId : null)
     };
 
+    readQueue.clear();
     syncedMutes = null;
     openDmFailed = false;
     markAllRead = false;
@@ -160,6 +165,7 @@ function install(shiver: ShiverConfig) {
     const queued =
       notifications.length ||
       mutes.length ||
+      drained.readChannels.length ||
       open.length ||
       drained.markAllRead ||
       drained.userDisconnected ||

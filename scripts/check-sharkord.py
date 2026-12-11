@@ -121,6 +121,16 @@ CONTRACTS = [
         r"joinServer\.query[\s\S]*?initSubscriptions\(\)",
     ),
     (
+        "a channel's read state on the `channels.onReadStateUpdate` subscription (watchDmActivity's onRead)",
+        "apps/server/src/routers/channels/index.ts",
+        r"onReadStateUpdate:\s*onChannelReadStatesUpdateRoute",
+    ),
+    (
+        "a read publishing its channel's count to all the user's sessions (watchDmActivity's onRead)",
+        "apps/server/src/helpers/mark-channel-as-read.ts",
+        r"publishFor\(userId, ServerEvents\.CHANNEL_READ_STATES_UPDATE, \{\s*channelId,\s*count:",
+    ),
+    (
         "new messages on the `messages.onNew` subscription (watchDmActivity)",
         "apps/server/src/routers/messages/index.ts",
         r"onNew:\s*onMessageRoute",

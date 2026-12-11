@@ -150,3 +150,32 @@ test("an older server's page is asked for DM times once joined, then followed fo
   again.send(JSON.stringify([{ id: 1, method: 'subscription', params: { path: 'messages.onNew' } }]));
   expect(again.sent.some((frame) => frame.includes('"shiver-dms-2"'))).toBe(true);
 });
+
+test("a channel read to the end, on any of the user's devices, is reported once its count is 0", () => {
+  // not extending FakeSocket, whose patched mark a subclass would inherit
+  class ReadSocket extends EventTarget {
+    send() {}
+
+    receive(frame: unknown) {
+      this.dispatchEvent(Object.assign(new Event('message'), { data: JSON.stringify(frame) }));
+    }
+  }
+
+  (globalThis as { window?: unknown }).window = { WebSocket: ReadSocket };
+
+  const reads: number[] = [];
+
+  watchDmActivity({ onMessage: () => {}, onDmTimes: () => {}, onRead: (channelId) => reads.push(channelId) });
+
+  const socket = new ReadSocket();
+
+  // before the page subscribes, an update with the same id is someone else's
+  socket.receive({ id: 4, result: { type: 'data', data: { channelId: 2, count: 0 } } });
+  socket.send(JSON.stringify({ id: 4, method: 'subscription', params: { path: 'channels.onReadStateUpdate' } }));
+  socket.receive({ id: 4, result: { type: 'data', data: { channelId: 3, count: 0 } } });
+  // partly read is still unread; what does not read is skipped
+  socket.receive({ id: 4, result: { type: 'data', data: { channelId: 5, count: 2 } } });
+  socket.receive({ id: 4, result: { type: 'data', data: { channelId: 'x', count: 0 } } });
+
+  expect(reads).toEqual([3]);
+});
