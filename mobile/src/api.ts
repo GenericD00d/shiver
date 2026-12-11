@@ -78,6 +78,7 @@ export const api = {
 
   /** re-reads a server's name and logo from its public /info */
   refreshServerInfo: (id: string) => invoke<ServerEntry>('refresh_server_info', { id }),
+  markServerRead: (id: string) => invoke<void>('mark_server_read', { id }),
   /** every stored logo as a `data:` uri, by server id */
   serverIcons: () => invoke<Record<string, string>>('server_icons'),
 

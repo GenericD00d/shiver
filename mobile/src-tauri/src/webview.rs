@@ -251,6 +251,23 @@ impl Showing {
     }
 }
 
+/// Marks every channel read in Sharkord's own state, when `entry`'s page is the one on screen.
+pub fn mark_all_read_in_page(app: &AppHandle, entry: &ServerEntry) {
+    if app.state::<Showing>().server().as_deref() != Some(entry.id.as_str()) {
+        return;
+    }
+
+    let Ok(window) = main_window(app) else {
+        return;
+    };
+
+    // checked again in the page: it may have moved on meanwhile
+    let _ = window.eval(format!(
+        "if (location.origin === {} && window.__SHIVER_MARK_ALL_READ__) window.__SHIVER_MARK_ALL_READ__();",
+        json!(entry.origin)
+    ));
+}
+
 /// Opens the conversation with `user` in `entry`'s page, when that is the page on screen and
 /// loaded; otherwise false, and nothing is done.
 pub fn open_dm_in_page(app: &AppHandle, entry: &ServerEntry, user: &str) -> bool {
