@@ -384,7 +384,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `DmEntry`; the page on screen's own list (`page_dms`, `PageDm`: bounded, names cleaned, pictures
     from its origin only) and times (`messages_seen`), kept per entry and never past now.
 - **`notify`**: the Android notification per server for what the core's connections hear
-  (`Notices`: one post per burst, summarised). `announce`, `clear`, `forget`,
+  (`Notices`: one post per burst, summarised). `announce`, `clear`, `clear_read` (whoever posted
+  it, once nothing is unread), `forget`,
   `report_watch_problem`; ids shared with `PushReceiver`.
 - **`webview`**: the single webview (`main_window`).
   - `Showing`: home; the current server and whether it loaded; a stray page from history; a pending
