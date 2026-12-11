@@ -125,3 +125,20 @@ pub async fn forget_all_off_thread(entry_id: &str) -> Result<()> {
 
     off_thread(move || forget_all(&id)).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // AGENTS.md: secrets are keyed by rail-entry id, never by origin, so two accounts on one server
+    // never share a keychain item.
+    #[test]
+    fn secrets_are_keyed_by_entry_id_and_kind() {
+        assert_eq!(account_key(Secret::Session, "e1"), "session:e1");
+        assert_eq!(account_key(Secret::Password, "e1"), "password:e1");
+        assert_ne!(
+            account_key(Secret::Session, "e1"),
+            account_key(Secret::Session, "e2")
+        );
+    }
+}

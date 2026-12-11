@@ -39,6 +39,7 @@ The pieces, for running one at a time:
 ```bash
 python3 scripts/check-docs.py                # the docs follow docs/standards.md
 python3 scripts/check-version.py             # versions agree, and the changelog has the version
+python3 scripts/check-evals.py               # values evaluated into pages go through serde_json
 bun test shared/web desktop/bridge           # TypeScript unit tests
 (cd plugin && node --test test/*.test.js)    # companion plugin tests
 (cd desktop && bun install --frozen-lockfile && bun run build:bridge)   # before any cargo command
@@ -62,7 +63,7 @@ shared/web/              TypeScript and React that both apps use; bridge/ is sha
 desktop/                 Desktop app: src-tauri/ is the Rust core, src/ the UI, bridge/ the page script
 mobile/                  Android app: the same split, plus rail/ and plugins/ (Kotlin)
 plugin/                  The companion Sharkord plugin, plain JavaScript with no build step
-scripts/                 Checks: docs, versions, Sharkord drift
+scripts/                 Checks: docs, versions, evals, Sharkord drift
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps every module, command, hook and exported item.
@@ -76,16 +77,16 @@ SECURITY.md explains why each one matters.
 | Every webview boundary compares origins with `is_same_origin`, and every address goes through `normalize_origin` | `shared/shiver-core/src/origin.rs` | Its tests |
 | https only, with no exemption for localhost or private addresses | `normalize_origin`, `sign_in` | `origin.rs` and `login.rs` tests |
 | Shiver's own http calls never follow a redirect, and read bounded bodies | `shared/shiver-core/src/http.rs` | Review |
-| Tokens and passwords live only in the OS keychain or the Android Keystore store, keyed by rail-entry id; never in `servers.json`, a log or an error message | `desktop/src-tauri/src/secrets.rs`, `mobile/plugins/tauri-plugin-shiver-secrets/` | Review |
+| Tokens and passwords live only in the OS keychain or the Android Keystore store, keyed by rail-entry id; never in `servers.json`, a log or an error message | `desktop/src-tauri/src/secrets.rs`, `mobile/plugins/tauri-plugin-shiver-secrets/` | `the_registry_has_no_place_for_a_session_or_password`, `secrets_are_keyed_by_entry_id_and_kind` |
 | A session never reaches a webview's storage: the shim serves it from memory | `shared/web/session.ts` | `shared/web/session.test.ts` |
 | The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame` |
 | Commands are taken only from Shiver's own webviews. Server pages get no capability | `only_shiver_chrome` in `desktop/src-tauri/src/lib.rs`, `only_home` in `mobile/src-tauri/src/lib.rs` | `shivers_own_webviews_stay_on_its_exact_origin` |
-| What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | Review |
-| Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | Review |
+| What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | `a_drain_is_size_capped_and_parsed_into_typed_fields`, `page_state_is_size_capped_and_parsed_into_typed_fields` |
+| Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | `scripts/check-evals.py` |
 | A link a page hands over opens only after a native dialog, or a site trusted from that same server | `shared/shiver-core/src/links.rs` | Its tests |
 | The Android seed is accepted only with the per-launch, per-origin key, and never leaves in a URL | `mobile/src-tauri/src/webview.rs`, `mobile/bridge/document-start.ts` | `seed_keys_are_per_origin`, `a_seed_never_leaves_in_a_url` |
 | The plugin sends push wake-ups only to vetted public addresses, pinned, on port 443 | `isPrivateAddress`, `vetEndpoint` and `deliver` in `plugin/server/index.js` | `plugin/test/plugin.test.js` |
-| The plugin's client half never turns stored text into markup | `plugin/client/index.js` | Review |
+| The plugin's client half never turns stored text into markup | `plugin/client/index.js` | `plugin/test/client.test.js` |
 
 ## Conventions
 

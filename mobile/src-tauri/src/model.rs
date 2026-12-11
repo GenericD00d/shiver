@@ -160,6 +160,48 @@ impl Registry {
 mod tests {
     use super::*;
 
+    const ALLOWED_KEY: &str = "pushToken";
+
+    /// Every key in `servers.json`, nested ones included.
+    fn keys(value: &serde_json::Value, out: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => map.iter().for_each(|(key, value)| {
+                out.push(key.clone());
+                keys(value, out);
+            }),
+            serde_json::Value::Array(items) => items.iter().for_each(|value| keys(value, out)),
+            _ => {}
+        }
+    }
+
+    // AGENTS.md: tokens and passwords never in `servers.json`. A field that would hold one fails
+    // here; ALLOWED_KEY is the push instance token, which signs nothing in (see its doc).
+    #[test]
+    fn the_registry_has_no_place_for_a_session_or_password() {
+        let entry: ServerEntry = serde_json::from_value(serde_json::json!({
+            "id": "a", "origin": "https://chat.example", "name": "Chat", "position": 0
+        }))
+        .unwrap();
+        let registry = Registry {
+            servers: vec![entry],
+            ..Default::default()
+        };
+        let mut found = Vec::new();
+
+        keys(&serde_json::to_value(&registry).unwrap(), &mut found);
+        assert!(found.contains(&"origin".to_string()));
+        for key in found.iter().filter(|key| key.as_str() != ALLOWED_KEY) {
+            let lower = key.to_lowercase();
+
+            assert!(
+                !["token", "password", "session", "secret", "credential"]
+                    .iter()
+                    .any(|word| lower.contains(word)),
+                "servers.json would hold {key}"
+            );
+        }
+    }
+
     #[test]
     fn retired_endpoints_are_kept_once_and_bounded() {
         let mut server = ServerEntry::default();

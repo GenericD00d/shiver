@@ -239,6 +239,9 @@ jobs:
           node --test test/*.test.js
         working-directory: plugin
 
+      - name: Values evaluated into pages go through serde_json
+        run: python3 scripts/check-evals.py
+
       - name: Versions agree
         run: python3 scripts/check-version.py
 
