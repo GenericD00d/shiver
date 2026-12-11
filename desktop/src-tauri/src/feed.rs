@@ -281,7 +281,7 @@ impl Feed {
     ///
     /// A duplicate (same server, author and body within `DUPLICATE_WINDOW_MS`, by the other route)
     /// is merged, keeping whichever copy knows its channel, since only that one can be cleared by
-    /// reading the channel.
+    /// reading the channel. A copy of one already read stays read.
     pub fn push(
         &self,
         entry_id: &str,
@@ -300,9 +300,9 @@ impl Feed {
         let now = now_ms();
         let mut state = self.0.locked();
 
+        // read or not: a copy of a message already read would come back unread, as a ghost
         if let Some(existing) = state.notifications.iter_mut().find(|entry| {
-            !entry.read
-                && entry.entry_id == entry_id
+            entry.entry_id == entry_id
                 && entry.author == author
                 && entry.body == body
                 && entry.route != route
@@ -582,6 +582,19 @@ mod tests {
 
         assert!(feed.mark_channel_read("a", 7));
         assert_eq!(feed.unread_count(), 1);
+    }
+
+    #[test]
+    fn a_copy_of_a_message_already_read_does_not_come_back_unread() {
+        let feed = Feed::default();
+        let push = |route| feed.push("a", "s", None, (raw(Some(7), "Smiddy", "hi"), route), false);
+
+        assert!(push(Route::Page).is_some());
+        feed.mark_channel_read("a", 7);
+
+        // the socket hears the same message as the page hands over to it
+        assert!(push(Route::Socket).is_none());
+        assert_eq!(feed.unread_count(), 0);
     }
 
     #[test]
