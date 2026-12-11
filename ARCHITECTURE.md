@@ -334,7 +334,7 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
       Shiver's page, and the rail redrawn, if the name or logo changed.
     - `session_states`/`SessionStates`: signed out, password kept, problems, plugins.
   - Push: `push_status`, `set_push_server`, `set_push_distributor`; `PushStatus`, `PushServer`.
-  - Feed: `unread_counts`, `list_dms`.
+  - Feed: `unread_counts`, `mark_server_read`, `list_dms`.
   - `select_server`: waits for its join place, counting down on Shiver's page through
     `shiver://join-wait`. A newer choice made meanwhile wins. Without a DM user, it takes one the
     screens over the last page queued for it.
@@ -372,7 +372,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     server left goes unwatched for `WATCH_GRACE`, one timer for all; tasks started under the lock that
     found them missing); `set_background` (the server on screen is watched by the core after
     `WATCH_GRACE` in the background); `restart`; `Watch` (each connection takes a join place first);
-    `replace_mutes`; `watch_mutes` (not in the background); `INBOX_EVENT`.
+    `replace_mutes`; `mark_read` (the floor raised to the counts now); `watch_mutes` (not in the
+    background); `INBOX_EVENT`.
   - `inbox/sessions.rs`: sessions and secret storage, on one writer thread, in order.
     - `restore` holds back the socket of the server about to open.
     - `session_for` renews a due session in the background, and an expired one first. A renewal is
@@ -393,7 +394,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `loading_ticket` (one server page load, so a later check knows it is still that load),
     `queue_dm`/`take_queued_dm`, `set_background`, `in_background`, `kept_by_page`.
   - `show_server`; `show_failed` (back to Shiver's page with `#failed=<id>`); `go_home`;
-    `open_dm_in_page` (`__SHIVER_OPEN_DM__` in the loaded page on screen); `emit_home` (events only
+    `open_dm_in_page` (`__SHIVER_OPEN_DM__` in the loaded page on screen); `mark_all_read_in_page`
+    (`__SHIVER_MARK_ALL_READ__`, likewise); `emit_home` (events only
     while Shiver's page is up, and to the screens over a page); `without_seed`.
   - `install_bridge`/`PageContext`: that entry's own config only.
   - `read_mutes`: the page's mutes, outside links, and the retired push endpoints the plugin
@@ -550,7 +552,7 @@ Kotlin in each plugin's `android/src/main/java`.
     `overlay`.
 - **mobile/bridge**:
   - `index.ts`: install, `seedSession`, `installDmList` (`__SHIVER_DMS__`: this server's
-    conversations once joined, when they changed), `__SHIVER_OPEN_DM__`.
+    conversations once joined, when they changed), `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`.
   - `edit.ts`: `installEditInComposer`, an open edit's box over the composer's text area. Send saves
     it, with a bar with Cancel above.
   - `home.ts`: `setHome`, `goHome`, `openRail` and `installRailSwipe`. Back (after closing a menu or
@@ -678,7 +680,8 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
 ### Page hooks: Android
 
 `__SHIVER__` (config), `__SHIVER_MUTED__`, `__SHIVER_OPEN__`, `__SHIVER_SEEN__`, `__SHIVER_DMS__`,
-`__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MOBILE_INSTALLED__`,
+`__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`,
+`__SHIVER_MOBILE_INSTALLED__`,
 `__SHIVER_SESSION_SHIM__`, `__SHIVER_SET_THEME__` (with the shared `_SET_SOUND_VOLUME__` and
 `_SET_ATTACHMENT_CARDS__`: a settings change applied in place).
 

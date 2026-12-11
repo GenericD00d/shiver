@@ -180,6 +180,16 @@ impl Inbox {
         })
     }
 
+    /// Raises an entry's floor to its counts now, so nothing it has is unread; returns the floor.
+    fn floor_at_now(&self, entry_id: &str) -> HashMap<i64, u32> {
+        self.with(|state| {
+            let floor = state.read_states.get(entry_id).cloned().unwrap_or_default();
+
+            state.baselines.insert(entry_id.to_string(), floor.clone());
+            floor
+        })
+    }
+
     fn set_unread(&self, entry_id: &str, count: u32) -> bool {
         self.with(|state| state.unread.insert(entry_id.to_string(), count) != Some(count))
     }
@@ -477,6 +487,19 @@ fn update_read_states(
     }
 }
 
+/// "Mark all as read" from the rail: what is unread now becomes the floor, so only what arrives from
+/// here on counts. Sharkord's own read state changes only in the page on screen
+/// (`webview::mark_all_read_in_page`); another server stays unread there, as on the desktop.
+pub fn mark_read(app: &AppHandle, entry_id: &str) {
+    let floor = app.state::<Inbox>().floor_at_now(entry_id);
+
+    store_floor(app, entry_id, &floor);
+
+    if app.state::<Inbox>().set_unread(entry_id, 0) {
+        publish(app);
+    }
+}
+
 /// Replaces an entry's mutes with what its page reports (bounded), and recounts.
 pub fn replace_mutes(app: &AppHandle, entry_id: &str, channels: &[i64]) {
     let store = app.state::<Store>();
@@ -526,6 +549,33 @@ fn publish(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn marking_read_raises_the_floor_so_only_new_messages_count() {
+        let inbox = Inbox::default();
+        let none = HashSet::new();
+
+        inbox.with(|state| {
+            state
+                .read_states
+                .insert("a".into(), HashMap::from([(1, 4), (2, 9)]));
+            state.baselines.insert("a".into(), HashMap::from([(1, 1)]));
+        });
+
+        let floor = inbox.floor_at_now("a");
+
+        assert_eq!(floor, HashMap::from([(1, 4), (2, 9)]));
+        assert_eq!(inbox.baseline("a"), Some(floor.clone()));
+
+        let mut states = inbox.with(|state| state.read_states["a"].clone());
+
+        assert_eq!(sharkord::unread_total(&states, &floor, &none), 0);
+        sharkord::apply_delta(&mut states, 2, 1);
+        assert_eq!(sharkord::unread_total(&states, &floor, &none), 1);
+
+        // a server not watched yet has nothing to raise, and nothing unread
+        assert!(inbox.floor_at_now("b").is_empty());
+    }
 
     fn conversation(channel_id: i64, name: &str, at: Option<u64>) -> sharkord::DirectMessage {
         sharkord::DirectMessage {

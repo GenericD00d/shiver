@@ -19,7 +19,14 @@ import {
 import { closedDms } from '../../shared/web/bridge/messages';
 import { seedSharkordMutes, watchSharkordMutes } from '../../shared/web/bridge/mutes';
 import { callPlugin, pushMutesToPlugin, storeReadFloor, syncMutesWithPlugin, waitForPlugin } from '../../shared/web/bridge/plugin';
-import { CONNECT_FORM, installMuteStyles, readDms, SERVER_VIEW, sharkordStore } from '../../shared/web/bridge/sharkord';
+import {
+  CONNECT_FORM,
+  installMuteStyles,
+  markAllChannelsRead,
+  readDms,
+  SERVER_VIEW,
+  sharkordStore
+} from '../../shared/web/bridge/sharkord';
 import { applyPageTheme } from '../../shared/web/bridge/theme';
 import { installSessionShim, takeSeedFromLocation } from '../../shared/web/session';
 import { installEditInComposer } from './edit';
@@ -114,6 +121,9 @@ function install(shiver: ShiverConfig) {
   installRailSwipe();
 
   if (shiver.openDmUser) openConversation(shiver.openDmUser);
+
+  // "Mark all as read" from this server's rail menu
+  defineHook('__SHIVER_MARK_ALL_READ__', markAllChannelsRead);
 
   // chosen in Shiver's DM list over this page, which stays loaded
   defineHook('__SHIVER_OPEN_DM__', (userName) => {
