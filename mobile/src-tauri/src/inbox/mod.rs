@@ -472,6 +472,12 @@ fn update_read_states(
         store_floor(app, entry_id, &floor);
     }
 
+    // read to the end elsewhere (a browser, the desktop), or before this join: a notification left
+    // up would be a ghost, and the next would count these messages again in its "and N more"
+    if total == 0 {
+        crate::notify::clear_read(app, entry_id);
+    }
+
     if app.state::<Inbox>().set_unread(entry_id, total) {
         publish(app);
     }
