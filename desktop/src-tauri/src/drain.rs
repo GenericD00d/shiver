@@ -407,18 +407,21 @@ fn drain_webview(app: &AppHandle, webview: &tauri::Webview, entry_id: String, fu
             return app.state::<Stalls>().note(&entry_id, STALL_GRACE);
         }
 
-        if raw.len() > MAX_DRAIN_BYTES {
-            return log::warn!("{entry_id} answered a drain with {} bytes", raw.len());
+        match read_drain(&raw) {
+            Ok(Some(result)) => apply_in_order(&app, entry_id.clone(), result),
+            Ok(None) => {}
+            Err(error) => log::warn!("could not read the drain from {entry_id}: {error}"),
         }
-
-        let result = match serde_json::from_str::<Option<DrainResult>>(&raw) {
-            Ok(Some(result)) => result,
-            Ok(None) => return,
-            Err(error) => return log::warn!("could not read the drain from {entry_id}: {error}"),
-        };
-
-        apply_in_order(&app, entry_id.clone(), result);
     });
+}
+
+/// A page's drain answer, size-capped and parsed into typed fields; anything else is refused.
+fn read_drain(raw: &str) -> Result<Option<DrainResult>, String> {
+    if raw.len() > MAX_DRAIN_BYTES {
+        return Err(format!("{} bytes", raw.len()));
+    }
+
+    serde_json::from_str(raw).map_err(|error| error.to_string())
 }
 
 /// Applies drains on one thread, in the order the pages answered. Off the UI thread, since applying
@@ -756,6 +759,24 @@ fn apply_page_state(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drain_is_size_capped_and_parsed_into_typed_fields() {
+        assert!(read_drain("null").unwrap().is_none());
+        assert!(
+            read_drain(r#"{"ready":true,"signedIn":true}"#)
+                .unwrap()
+                .unwrap()
+                .signed_in
+        );
+        // wrong types and non-JSON are refused, not coerced
+        assert!(read_drain(r#"{"ready":"yes"}"#).is_err());
+        assert!(read_drain("alert(1)").is_err());
+
+        // over the cap, refused before parsing, though it would parse
+        let padding = " ".repeat(MAX_DRAIN_BYTES);
+        assert!(read_drain(&format!("{{{padding}}}")).is_err());
+    }
 
     #[test]
     fn only_a_signed_in_page_confirms_a_recovery() {

@@ -434,16 +434,7 @@ pub fn read_mutes(app: &AppHandle, entry_id: &str) {
     let entry_id = entry_id.to_string();
 
     let _ = window.eval_with_callback(READ_SCRIPT, move |raw| {
-        // JSON-encoded twice: the result is a string holding the object
-        if raw.len() > MAX_PAGE_STATE_BYTES {
-            return;
-        }
-
-        let Ok(Value::String(body)) = serde_json::from_str::<Value>(&raw) else {
-            return;
-        };
-
-        let Ok(state) = serde_json::from_str::<PageState>(&body) else {
+        let Some(state) = read_page_state(&raw) else {
             return;
         };
 
@@ -452,6 +443,20 @@ pub fn read_mutes(app: &AppHandle, entry_id: &str) {
         // off the callback thread: what follows ends in an `eval`, which deadlocks from here
         std::thread::spawn(move || apply_page_state(&app, &entry_id, state));
     });
+}
+
+/// The page's answer to `READ_SCRIPT`, size-capped and parsed into typed fields; anything else is
+/// refused. JSON-encoded twice: the result is a string holding the object.
+fn read_page_state(raw: &str) -> Option<PageState> {
+    if raw.len() > MAX_PAGE_STATE_BYTES {
+        return None;
+    }
+
+    let Ok(Value::String(body)) = serde_json::from_str::<Value>(raw) else {
+        return None;
+    };
+
+    serde_json::from_str(&body).ok()
 }
 
 fn apply_page_state(app: &AppHandle, entry_id: &str, state: PageState) {
@@ -620,6 +625,23 @@ mod tests {
                 "the script must not contain {forbidden}"
             );
         }
+    }
+
+    #[test]
+    fn page_state_is_size_capped_and_parsed_into_typed_fields() {
+        let encode = |body: &str| serde_json::to_string(body).unwrap();
+
+        let state = read_page_state(&encode(r#"{"muted":[3],"signedIn":true}"#)).unwrap();
+        assert_eq!(state.muted, Some(vec![3]));
+        assert!(state.signed_in);
+        // wrong types, non-JSON and an object not wrapped in a string are refused, not coerced
+        assert!(read_page_state(&encode(r#"{"muted":"all"}"#)).is_none());
+        assert!(read_page_state("alert(1)").is_none());
+        assert!(read_page_state(r#"{"signedIn":true}"#).is_none());
+
+        // over the cap, refused before parsing, though it would parse
+        let padding = " ".repeat(MAX_PAGE_STATE_BYTES);
+        assert!(read_page_state(&encode(&format!("{{{padding}}}"))).is_none());
     }
 
     #[test]

@@ -80,7 +80,7 @@ SECURITY.md explains why each one matters.
 | A session never reaches a webview's storage: the shim serves it from memory | `shared/web/session.ts` | `shared/web/session.test.ts` |
 | The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame` |
 | Commands are taken only from Shiver's own webviews. Server pages get no capability | `only_shiver_chrome` in `desktop/src-tauri/src/lib.rs`, `only_home` in `mobile/src-tauri/src/lib.rs` | `shivers_own_webviews_stay_on_its_exact_origin` |
-| What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | Review |
+| What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | `a_drain_is_size_capped_and_parsed_into_typed_fields`, `page_state_is_size_capped_and_parsed_into_typed_fields` |
 | Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | Review |
 | A link a page hands over opens only after a native dialog, or a site trusted from that same server | `shared/shiver-core/src/links.rs` | Its tests |
 | The Android seed is accepted only with the per-launch, per-origin key, and never leaves in a URL | `mobile/src-tauri/src/webview.rs`, `mobile/bridge/document-start.ts` | `seed_keys_are_per_origin`, `a_seed_never_leaves_in_a_url` |
