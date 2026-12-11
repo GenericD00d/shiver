@@ -36,6 +36,9 @@ const CONNECT_GRACE: Duration = Duration::from_secs(20);
 /// Most notifications taken from one drain; the rest are dropped.
 const MAX_NOTIFICATIONS_PER_DRAIN: usize = 50;
 
+/// Most channel reads taken from one drain; a server has far fewer channels than this.
+const MAX_READS_PER_DRAIN: usize = 1000;
+
 const MAX_DRAIN_BYTES: usize = 4 * 1024 * 1024;
 
 const FEED_EVENT: &str = "shiver://feed";
@@ -538,6 +541,12 @@ fn apply(app: &AppHandle, entry_id: &str, mut result: DrainResult) {
             dms,
         );
         changed = true;
+    }
+
+    // read on another device (or here): what the feed holds for those channels is no longer news,
+    // and would otherwise stay unread in the bell and on the badge as a ghost
+    for channel_id in result.read_channels.iter().take(MAX_READS_PER_DRAIN) {
+        changed |= feed.mark_channel_read(entry_id, *channel_id);
     }
 
     // the rest of what the rail's "Mark all as read" does: Shiver's notifications and missed count

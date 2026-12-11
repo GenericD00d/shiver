@@ -460,7 +460,7 @@ Kotlin in each plugin's `android/src/main/java`.
 | `session.ts` | `installSessionShim`, `takeSeedFromLocation`, `AUTO_LOGIN*` (session kept off disk) |
 | `bridge/dom.ts` | `hasLucideIcon`, `ensureStyle`, `defineHook`, `onDomSettled` (hands callbacks what changed), `touched`, `isTopFrame`, `whenDocumentReady`, `installExternalLinks` |
 | `bridge/sharkord.ts` | Sharkord store types; test-id selectors (`SIDEBAR`, `CHANNEL_ITEM`, `DM_ITEM`…); `sharkordStore`, `watchStore`; pure store reads (`notificationTarget`/`NotificationTarget`: a notification's author and channel from its title, in any of the client's languages, the channel before or after the author; `notificationAuthor`: the author of one that names its channel, the desktop api's; `dmPartnerId`, `findDmChannelIdByUserName`, `readDms`/`DmChannel`, `fileUrl`; tested in `sharkord.test.ts`); `notificationFlags` (Sharkord's own notification switches for a level), `notifyAllows`, `rowName`, `dmRowName`, `isDmRowFor` (a DM row by its exact name), `channelOfRow`, `markAllChannelsRead`, `installMuteStyles` (a muted row's unread pill hidden, by Sharkord's own dimming), `pressEscape`, `closeDialog` (Sharkord's topmost open dialog, as Escape), `IMAGE_VIEWER`, `RECONNECTING_OVERLAY`, `SIDE_PANEL`, `NARROW`, `SHIVER_PLUGIN_ID` |
-| `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
+| `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `onRead`, a channel read to the end on any of the user's devices (`channels.onReadStateUpdate` with a count of 0); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
 | `bridge/mutes.ts` | Sharkord's own mute (0.0.27) as the face of Shiver's synced list: `watchSharkordMutes` (Storage reads and writes of `SHARKORD_MUTES_KEY`; a write diffed against what Sharkord last read or wrote names the channel toggled), `seedSharkordMutes` (Shiver's list, for Sharkord's next load), `readMutes`, `toggledBetween` |
 | `bridge/plugin.ts` | `callPlugin`, `waitForPlugin`, `syncMutesWithPlugin`, `pushMutesToPlugin`, `storeReadFloor` |
 | `bridge/channel-menu.ts` | "Mark all as read" added to Sharkord's channel menu (right-click, long press), which since 0.0.27 everyone gets, with its own mute item. `installChannelMenu` (`ChannelMenuSetup`), `channelPressed`, `requestChannelMenu`, `closeOpenMenu` (any Sharkord menu, as Escape) |
@@ -609,7 +609,8 @@ Kotlin in each plugin's `android/src/main/java`.
 3. In the page, `installSessionShim` (`shared/web/session.ts`) serves the session to Sharkord's
    auto-login from memory, so it never reaches the page's storage.
 4. The drain polls the page through `__SHIVER_DRAIN__` and applies what it reports: ready, signed
-   out, notifications, mutes, voice, links, shortcuts and errors.
+   out, notifications, channels read (here or on another device, which mark the feed's entries for
+   them read), mutes, voice, links, shortcuts and errors.
 
 ### Opening a server on Android
 
