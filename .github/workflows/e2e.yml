@@ -67,7 +67,7 @@ jobs:
       - name: Serve it over https
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/caddy"
-          nohup caddy reverse-proxy --from localhost:8443 --to 127.0.0.1:4991 --disable-redirects \
+          nohup caddy reverse-proxy --from localhost:8443 --to 127.0.0.1:4991 \
             > "$RUNNER_TEMP/caddy.log" 2>&1 &
           root="$XDG_DATA_HOME/caddy/pki/authorities/local/root.crt"
           for _ in $(seq 30); do [ -f "$root" ] && break; sleep 1; done
