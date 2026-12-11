@@ -399,6 +399,7 @@ fn drain_webview(app: &AppHandle, webview: &tauri::Webview, entry_id: String, fu
 
     // null when nothing changed (unless `full`); "absent" while the bridge is not in the page,
     // which past a short grace means its document never loaded
+    let full = serde_json::json!(full);
     let script =
         format!("window.__SHIVER_DRAIN__ ? (window.__SHIVER_DRAIN__({full}) || null) : \"absent\"");
 

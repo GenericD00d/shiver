@@ -581,8 +581,8 @@ pub fn settings_script(settings: &Settings) -> String {
             "window.__SHIVER_SET_ATTACHMENT_CARDS__ && window.__SHIVER_SET_ATTACHMENT_CARDS__({});"
         ),
         theme_payload(settings),
-        settings.sound_volume.min(MAX_SOUND_VOLUME),
-        settings.minimise_attachments
+        json!(settings.sound_volume.min(MAX_SOUND_VOLUME)),
+        json!(settings.minimise_attachments)
     )
 }
 

@@ -39,6 +39,7 @@ The pieces, for running one at a time:
 ```bash
 python3 scripts/check-docs.py                # the docs follow docs/standards.md
 python3 scripts/check-version.py             # versions agree, and the changelog has the version
+python3 scripts/check-evals.py               # values evaluated into pages go through serde_json
 bun test shared/web desktop/bridge           # TypeScript unit tests
 (cd plugin && node --test test/*.test.js)    # companion plugin tests
 (cd desktop && bun install --frozen-lockfile && bun run build:bridge)   # before any cargo command
@@ -62,7 +63,7 @@ shared/web/              TypeScript and React that both apps use; bridge/ is sha
 desktop/                 Desktop app: src-tauri/ is the Rust core, src/ the UI, bridge/ the page script
 mobile/                  Android app: the same split, plus rail/ and plugins/ (Kotlin)
 plugin/                  The companion Sharkord plugin, plain JavaScript with no build step
-scripts/                 Checks: docs, versions, Sharkord drift
+scripts/                 Checks: docs, versions, evals, Sharkord drift
 ```
 
 [ARCHITECTURE.md](ARCHITECTURE.md) maps every module, command, hook and exported item.
@@ -81,7 +82,7 @@ SECURITY.md explains why each one matters.
 | The desktop bridge, with the session in its config, runs only in the top frame on its entry's own origin | `bridge_script` in `desktop/src-tauri/src/webviews/mod.rs` | `the_bridge_runs_only_in_the_entrys_top_frame` |
 | Commands are taken only from Shiver's own webviews. Server pages get no capability | `only_shiver_chrome` in `desktop/src-tauri/src/lib.rs`, `only_home` in `mobile/src-tauri/src/lib.rs` | `shivers_own_webviews_stay_on_its_exact_origin` |
 | What a page reports is a claim: size-capped, parsed, and never trusted beyond its own entry | `desktop/src-tauri/src/drain.rs`, `mobile/src-tauri/src/webview.rs` | `a_drain_is_size_capped_and_parsed_into_typed_fields`, `page_state_is_size_capped_and_parsed_into_typed_fields` |
-| Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | Review |
+| Values evaluated into a page are serialised with `serde_json`, never formatted by hand | Every `eval` in `desktop/src-tauri/src/` and `mobile/src-tauri/src/` | `scripts/check-evals.py` |
 | A link a page hands over opens only after a native dialog, or a site trusted from that same server | `shared/shiver-core/src/links.rs` | Its tests |
 | The Android seed is accepted only with the per-launch, per-origin key, and never leaves in a URL | `mobile/src-tauri/src/webview.rs`, `mobile/bridge/document-start.ts` | `seed_keys_are_per_origin`, `a_seed_never_leaves_in_a_url` |
 | The plugin sends push wake-ups only to vetted public addresses, pinned, on port 443 | `isPrivateAddress`, `vetEndpoint` and `deliver` in `plugin/server/index.js` | `plugin/test/plugin.test.js` |

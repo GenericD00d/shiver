@@ -26,7 +26,10 @@ fn eval_in_pages(app: &AppHandle, script: &str) {
 pub fn push_visibility(app: &AppHandle, hidden: bool) {
     eval_in_pages(
         app,
-        &format!("window.__SHIVER_SET_HIDDEN__ && window.__SHIVER_SET_HIDDEN__({hidden})"),
+        &format!(
+            "window.__SHIVER_SET_HIDDEN__ && window.__SHIVER_SET_HIDDEN__({})",
+            json!(hidden)
+        ),
     );
 }
 
@@ -34,9 +37,9 @@ pub fn push_visibility(app: &AppHandle, hidden: bool) {
 /// settings, in place.
 pub fn push_theme(app: &AppHandle, settings: &Settings) {
     let theme = theme_payload(settings);
-    let volume = settings.sound_volume.min(crate::model::MAX_SOUND_VOLUME);
-    let minimise = settings.minimise_attachments;
-    let spellcheck = settings.spellcheck;
+    let volume = json!(settings.sound_volume.min(crate::model::MAX_SOUND_VOLUME));
+    let minimise = json!(settings.minimise_attachments);
+    let spellcheck = json!(settings.spellcheck);
 
     eval_in_pages(
         app,
@@ -82,7 +85,10 @@ pub fn push_voice_lock(app: &AppHandle, entry_id: &str, locked: bool) {
     eval_in(
         app,
         &webview_label(entry_id),
-        &format!("window.__SHIVER_SET_VOICE_LOCK__ && window.__SHIVER_SET_VOICE_LOCK__({locked})"),
+        &format!(
+            "window.__SHIVER_SET_VOICE_LOCK__ && window.__SHIVER_SET_VOICE_LOCK__({})",
+            json!(locked)
+        ),
     );
 }
 

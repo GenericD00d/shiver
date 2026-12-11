@@ -261,8 +261,9 @@ fn tell(app: &AppHandle, entry_id: &str, actions: &[String], phase: &str) {
 
     for action_id in actions {
         let action_id = serde_json::json!(action_id);
+        let phase = serde_json::json!(phase);
         let _ = webview.eval(format!(
-            "window.__SHIVER_HOTKEY__ && window.__SHIVER_HOTKEY__({action_id}, '{phase}')"
+            "window.__SHIVER_HOTKEY__ && window.__SHIVER_HOTKEY__({action_id}, {phase})"
         ));
     }
 }
