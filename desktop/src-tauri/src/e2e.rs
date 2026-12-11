@@ -58,7 +58,11 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     let mut loaded = false;
 
     for _ in 0..120 {
-        if ask(&page, "typeof window.__SHIVER_DRAIN__").await.as_deref() == Some("\"function\"") {
+        if ask(&page, "typeof window.__SHIVER_DRAIN__")
+            .await
+            .as_deref()
+            == Some("\"function\"")
+        {
             loaded = true;
             break;
         }
@@ -71,13 +75,11 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     }
 
     let mut passed = true;
-    let mut report = |name: &str, result: Result<(), String>| {
-        match result {
-            Ok(()) => println!("e2e: ok      {name}"),
-            Err(why) => {
-                passed = false;
-                println!("e2e: FAILED  {name}: {why}");
-            }
+    let mut report = |name: &str, result: Result<(), String>| match result {
+        Ok(()) => println!("e2e: ok      {name}"),
+        Err(why) => {
+            passed = false;
+            println!("e2e: FAILED  {name}: {why}");
         }
     };
 
@@ -96,12 +98,21 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     }
 
     let before = app.webviews().len();
-    let opened = expect(&page, "window.open('https://example.com/') === null", "true").await;
+    let opened = expect(
+        &page,
+        "window.open('https://example.com/') === null",
+        "true",
+    )
+    .await;
     tokio::time::sleep(Duration::from_secs(1)).await;
     let after = app.webviews().len();
     report(
         "window.open is denied",
-        opened.and(if after == before { Ok(()) } else { Err(format!("{before} webviews became {after}")) }),
+        opened.and(if after == before {
+            Ok(())
+        } else {
+            Err(format!("{before} webviews became {after}"))
+        }),
     );
 
     // an empty frame shares the page's origin and is readable at once; Sharkord's own page is served
@@ -124,7 +135,12 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     tokio::time::sleep(Duration::from_secs(3)).await;
     report(
         "navigation to another origin is blocked",
-        expect(&page, "location.origin", &serde_json::json!(origin).to_string()).await,
+        expect(
+            &page,
+            "location.origin",
+            &serde_json::json!(origin).to_string(),
+        )
+        .await,
     );
 
     Ok(passed)
@@ -142,7 +158,10 @@ async fn ask(page: &Webview, script: &str) -> Option<String> {
     })
     .ok()?;
 
-    tokio::time::timeout(Duration::from_secs(10), receive).await.ok()?.ok()
+    tokio::time::timeout(Duration::from_secs(10), receive)
+        .await
+        .ok()?
+        .ok()
 }
 
 async fn expect(page: &Webview, script: &str, want: &str) -> Result<(), String> {
@@ -154,16 +173,25 @@ async fn expect(page: &Webview, script: &str, want: &str) -> Result<(), String> 
 
 /// Runs `script`, which calls `done(value)` once, and checks the value it settles on.
 async fn settle(page: &Webview, script: &str, want: &str) -> Result<(), String> {
-    let start = format!(
-        "window.__shiverE2e = undefined; {{ const done = (value) => {{ window.__shiverE2e = value; }}; {script} }}"
-    );
+    // joined rather than formatted: `script` is code from this file, not a value to serialise
+    let start = [
+        "window.__shiverE2e = undefined; { const done = (value) => { window.__shiverE2e = value; }; ",
+        script,
+        " }",
+    ]
+    .concat();
 
     ask(page, &start).await.ok_or("the script didn't run")?;
 
     for _ in 0..20 {
         tokio::time::sleep(Duration::from_millis(500)).await;
 
-        match ask(page, "window.__shiverE2e === undefined ? null : window.__shiverE2e").await {
+        match ask(
+            page,
+            "window.__shiverE2e === undefined ? null : window.__shiverE2e",
+        )
+        .await
+        {
             Some(got) if got == "null" => continue,
             Some(got) if got == want => return Ok(()),
             got => return Err(format!("got {got:?}, wanted {want}")),
@@ -175,15 +203,17 @@ async fn settle(page: &Webview, script: &str, want: &str) -> Result<(), String> 
 
 /// A Tauri call from the page fails or goes unanswered; only an answer is a failure.
 async fn refused(page: &Webview, call: &str) -> Result<(), String> {
-    let script = format!(
-        "const ipc = window.__TAURI_INTERNALS__; \
-         if (!ipc) done('no ipc'); \
-         else {{ try {{ ipc.{call}.then(() => done('answered'), () => done('refused')); }} \
-         catch (e) {{ done('refused'); }} }}"
-    );
+    // joined rather than formatted: `call` is code from this file, not a value to serialise
+    let script = [
+        "const ipc = window.__TAURI_INTERNALS__; if (!ipc) done('no ipc'); else { try { ipc.",
+        call,
+        ".then(() => done('answered'), () => done('refused')); } catch (e) { done('refused'); } }",
+    ]
+    .concat();
 
     match settle(page, &script, "\"answered\"").await {
         Ok(()) => Err("it was answered".into()),
+        Err(why) if why == "the script didn't run" => Err(why),
         Err(_) => Ok(()),
     }
 }
