@@ -7,7 +7,10 @@
 //! any server webview is created and the popup is built fresh each time it opens.
 
 use std::{
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -32,7 +35,8 @@ mod page;
 mod profiles;
 
 use layout::{
-    bell_rect, content_rect, dm_content_rect, logical_size, page_rect, place, popup_rect,
+    bell_rect, content_rect, dm_content_rect, logical_size, notice_rect, page_rect, place,
+    popup_rect,
 };
 use page::{push_visibility, startup_color, theme_payload};
 use profiles::{data_store, profile_name, profiles_root};
@@ -50,6 +54,18 @@ pub const SHELL_WEBVIEW: &str = "shell";
 pub const OVERLAY_WEBVIEW: &str = "overlay";
 
 pub const POPUP_WEBVIEW: &str = "popup";
+
+/// Shiver's notice over a fullscreen page. It takes no commands and listens for nothing: the origin
+/// it names comes in its URL.
+const NOTICE_WEBVIEW: &str = "fullscreen-notice";
+
+const NOTICE_SIZE: (f64, f64) = (460.0, 44.0);
+
+/// How long the fullscreen notice stays up.
+const NOTICE_FOR: Duration = Duration::from_secs(4);
+
+/// Which notice is current, so an old notice's timer doesn't close a newer one.
+static NOTICE: AtomicU64 = AtomicU64::new(0);
 
 /// Tells the bell whether its popup is open.
 const POPUP_EVENT: &str = "shiver://popup";
@@ -287,6 +303,7 @@ pub fn relayout(app: &AppHandle) -> Result<()> {
             (SHELL_WEBVIEW, _) => full,
             (OVERLAY_WEBVIEW, _) => bell_rect(&window)?,
             (POPUP_WEBVIEW, _) => popup_rect(&window)?,
+            (NOTICE_WEBVIEW, _) => notice_rect(&window)?,
             (_, Some(entry_id)) if fullscreen.as_deref() == Some(entry_id) => full,
             (_, Some(entry_id)) => page_rect(app, &window, entry_id)?,
             _ => content_rect(&window)?,
@@ -302,6 +319,10 @@ pub fn relayout(app: &AppHandle) -> Result<()> {
 
 /// Takes Shiver's chrome away while the page on screen is fullscreen: the page is widened over the
 /// rail and the bell (and popup) are hidden. Lags by up to one drain, since pages cannot call in.
+///
+/// A fullscreen page could then draw a copy of Shiver's rail or a sign-in prompt, so Shiver puts
+/// its own notice above it for a few seconds, naming the server and how to leave, in a webview the
+/// page can't draw over (browsers do the same).
 ///
 /// Only real fullscreen counts (the bridge reads the browser's own getter), and switching away
 /// restores the chrome (`show_server` resets it).
@@ -338,7 +359,61 @@ pub fn set_page_fullscreen(app: &AppHandle, entry_id: &str, on: bool) -> Result<
         }
     }
 
+    if on {
+        let origin = app
+            .state::<Store>()
+            .registry()
+            .server(entry_id)
+            .map(|server| server.origin.clone())
+            .unwrap_or_default();
+
+        show_notice(app, &window, &origin)?;
+    } else {
+        close_notice(app);
+    }
+
     Ok(())
+}
+
+/// Puts the fullscreen notice for `origin` above everything, and takes it down after `NOTICE_FOR`.
+fn show_notice(app: &AppHandle, window: &Window, origin: &str) -> Result<()> {
+    close_notice(app);
+
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("view", NOTICE_WEBVIEW)
+        .append_pair("origin", origin)
+        .finish();
+    let (position, size) = notice_rect(window)?;
+    let path = format!("index.html?{query}");
+
+    window.add_child(
+        chrome_webview(NOTICE_WEBVIEW, &path)
+            .transparent(true)
+            .focused(false),
+        position,
+        size,
+    )?;
+
+    let shown = NOTICE.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+
+    std::thread::spawn(move || {
+        std::thread::sleep(NOTICE_FOR);
+
+        if NOTICE.load(Ordering::SeqCst) == shown {
+            close_notice(&app);
+        }
+    });
+
+    Ok(())
+}
+
+fn close_notice(app: &AppHandle) {
+    if let Some(notice) = app.get_webview(NOTICE_WEBVIEW) {
+        if let Err(error) = notice.close() {
+            log::warn!("could not close the fullscreen notice: {error}");
+        }
+    }
 }
 
 /// Whether `url` is one of Shiver's bundled pages: exactly Tauri's own origin (`http://tauri.localhost`

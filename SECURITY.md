@@ -97,6 +97,12 @@ Roughly, anything that breaks one of the boundaries Shiver claims:
   running when you switch away, as a call must. WebKitGTK on Linux refuses. On Windows, if Shiver
   can't put its camera, microphone and download handlers on a page, it closes the page and says so
   rather than leave WebView2's own answers in charge.
+- **A fullscreen page covers Shiver's chrome, so Shiver says whose it is.** On desktop, a page
+  that goes truly fullscreen (one click is enough) is stretched over the rail and the bell, and
+  could draw a copy of them or of another server's sign-in. So, as browsers do, Shiver shows its
+  own notice above the page for four seconds, naming the server's address and how to leave (Esc),
+  in a webview the page can't draw over. Pages can't fake fullscreen: the bridge reads the
+  browser's own getter, captured before page scripts run.
 - **Which server holds your call is each page's own word.** Shiver keeps one call across servers
   from what each page reports about itself, so a server on screen can claim a call it is not in.
   Every other server then refuses to join voice, and the mute shortcut acts on the claimant, until

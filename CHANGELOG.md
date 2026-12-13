@@ -7,6 +7,9 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ### Security
 
+- When a server's page goes full screen on desktop, Shiver now shows a notice above it for a few
+  seconds naming the server and saying Esc exits, since the page then covers Shiver's rail and
+  could draw a copy of it.
 - On Windows, if Shiver can't guard a server page's camera, microphone and downloads, it now closes
   the page and says so, instead of opening it with WebView2's own defaults. Opening the server again
   retries.
