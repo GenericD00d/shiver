@@ -138,7 +138,7 @@ so it sees what a page sees. It never ships: releases don't build the feature.
 
 **Consequences:** CI runs it on Linux only, against Sharkord at the release the bridges match, served
 by Caddy with its own CA, which the runner trusts; desktop trusts the OS store for servers
-(2026-12-13). It signs in with a new account, which Sharkord makes on first sign-in, and needs an
+(2026-10-10). It signs in with a new account, which Sharkord makes on first sign-in, and needs an
 unlocked keyring for the session. It checks the selectors every signed-in page shows; those seen
 only in one state (reconnecting, reactions, file cards) and the fullscreen notice aren't covered
 yet.
