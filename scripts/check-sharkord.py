@@ -61,6 +61,11 @@ CONTRACTS = [
         r"import \{[^}]*\bHash\b[^}]*\} from 'lucide-react'[\s\S]*<Hash className",
     ),
     (
+        "messages come in `.messages-group` runs, whose containment the edit lifts (mobile edit.ts)",
+        "apps/client/src/components/channel-view/text/messages-group.tsx",
+        r'className="messages-group"',
+    ),
+    (
         "the plugin store on `window.__SHARKORD_STORE__` (sharkordStore)",
         "apps/client/src/features/server/plugins/plugin-store.ts",
         r"window\.__SHARKORD_STORE__\s*=",
