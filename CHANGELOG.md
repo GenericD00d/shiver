@@ -5,6 +5,11 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ## Unreleased
 
+### Added
+
+- Android: "Mark all as read" in a server's rail menu, as on the desktop. It clears the server's
+  badge, and marks its channels read in Sharkord too when that server is the one on screen.
+
 ### Security
 
 - When a server's page goes full screen on desktop, Shiver now shows a notice above it for a few
