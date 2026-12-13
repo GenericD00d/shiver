@@ -1,6 +1,8 @@
 //! The end-to-end probe, built only with the `e2e` feature, never into a release. With
 //! `SHIVER_E2E_ORIGIN` set, it adds that server, opens its page and checks the isolation from inside
 //! the page: one `e2e: ok` or `e2e: FAILED` line per check, then it exits, non-zero if any failed.
+//! It signs in with a new account, which Sharkord makes on first sign-in, so it also checks that the
+//! selectors the bridges match are on a real signed-in page.
 //! `.github/workflows/e2e.yml` runs it against a real Sharkord at the version the bridges match.
 
 use std::{
@@ -10,7 +12,25 @@ use std::{
 
 use tauri::{AppHandle, Manager, Webview};
 
+use zeroize::Zeroizing;
+
 use crate::{commands, store::Store, webviews};
+
+/// The bridges' selectors, where `shared/web/bridge/sharkord.ts` defines them.
+const SHARKORD_TS: &str = include_str!("../../../shared/web/bridge/sharkord.ts");
+
+/// Selectors every signed-in page shows, named and spelled as in `sharkord.ts`. A selector only seen
+/// in one state (reconnecting, a reaction, a file) needs that state set up first, so isn't here.
+const ON_EVERY_PAGE: &[(&str, &str)] = &[
+    ("SERVER_VIEW", r#"[data-testid="server-view"]"#),
+    ("SIDEBAR", r#"[data-testid="left-sidebar"]"#),
+    ("CHANNEL_ITEM", r#"[data-testid="channel-item"]"#),
+    ("DM_TOGGLE", r#"[data-testid="dm-toggle"]"#),
+];
+const COMPOSE_EDITOR: (&str, &str) = (
+    "COMPOSE_EDITOR",
+    r#"[data-testid="message-compose-editor"]"#,
+);
 
 pub fn start(app: &AppHandle) {
     let Ok(origin) = std::env::var("SHIVER_E2E_ORIGIN") else {
@@ -37,8 +57,8 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
         app.clone(),
         app.state::<Store>(),
         origin.clone(),
-        None,
-        None,
+        Some("shiver-e2e".into()),
+        Some(Zeroizing::new("Shiver-e2e-passw0rd".into())),
         None,
         None,
     )
@@ -84,6 +104,55 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     };
 
     report(
+        "the probe's selectors are the bridge's",
+        match ON_EVERY_PAGE
+            .iter()
+            .chain([&COMPOSE_EDITOR])
+            .find(|(name, selector)| !SHARKORD_TS.contains(&format!("{name} = '{selector}'")))
+        {
+            None => Ok(()),
+            Some((name, _)) => Err(format!("sharkord.ts no longer defines {name} that way")),
+        },
+    );
+
+    // the bridge hands the page Shiver's session, so it opens signed in, not on the connect form
+    report(
+        "the page is signed in with Shiver's session",
+        until(&page, &present(ON_EVERY_PAGE[0].1), "true", 60).await,
+    );
+
+    for (name, selector) in &ON_EVERY_PAGE[1..] {
+        report(
+            &format!("{name} matches"),
+            until(&page, &present(selector), "true", 10).await,
+        );
+    }
+
+    report(
+        "the plugin store is on the page",
+        expect(
+            &page,
+            "typeof window.__SHARKORD_STORE__ === 'object'",
+            "true",
+        )
+        .await,
+    );
+
+    // the editor shows once a text channel is open: open each channel until it does
+    let open_channels = [
+        "const items = [...document.querySelectorAll(",
+        &serde_json::json!(ON_EVERY_PAGE[2].1).to_string(),
+        ")]; const editor = ",
+        &serde_json::json!(COMPOSE_EDITOR.1).to_string(),
+        "; let i = 0; const next = () => { if (document.querySelector(editor)) return done('found');          if (i >= items.length) return done('none'); items[i++].click(); setTimeout(next, 2000); }; next();",
+    ]
+    .concat();
+    report(
+        &format!("{} matches", COMPOSE_EDITOR.0),
+        settle(&page, &open_channels, "\"found\"", 30).await,
+    );
+
+    report(
         "the bridge's config is gone once read",
         expect(&page, "window.__SHIVER__ === undefined", "true").await,
     );
@@ -126,6 +195,7 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
              done(w.__SHIVER__ === undefined && w.__SHIVER_DRAIN__ === undefined ? 'none' : 'present'); } \
              catch (e) { done('unreadable: ' + e); } }, 1000);",
             "\"none\"",
+            10,
         )
         .await,
     );
@@ -171,8 +241,36 @@ async fn expect(page: &Webview, script: &str, want: &str) -> Result<(), String> 
     }
 }
 
-/// Runs `script`, which calls `done(value)` once, and checks the value it settles on.
-async fn settle(page: &Webview, script: &str, want: &str) -> Result<(), String> {
+/// A script whose value is whether `selector` matches anything on the page.
+fn present(selector: &str) -> String {
+    [
+        "document.querySelector(",
+        &serde_json::json!(selector).to_string(),
+        ") !== null",
+    ]
+    .concat()
+}
+
+/// Asks until the page answers `want`, for up to `seconds`.
+async fn until(page: &Webview, script: &str, want: &str, seconds: u64) -> Result<(), String> {
+    let mut last = None;
+
+    for _ in 0..seconds * 2 {
+        last = ask(page, script).await;
+
+        if last.as_deref() == Some(want) {
+            return Ok(());
+        }
+
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+
+    Err(format!("got {last:?} for {seconds} seconds, wanted {want}"))
+}
+
+/// Runs `script`, which calls `done(value)` once, and checks the value it settles on within
+/// `seconds`.
+async fn settle(page: &Webview, script: &str, want: &str, seconds: u64) -> Result<(), String> {
     // joined rather than formatted: `script` is code from this file, not a value to serialise
     let start = [
         "window.__shiverE2e = undefined; { const done = (value) => { window.__shiverE2e = value; }; ",
@@ -183,7 +281,7 @@ async fn settle(page: &Webview, script: &str, want: &str) -> Result<(), String> 
 
     ask(page, &start).await.ok_or("the script didn't run")?;
 
-    for _ in 0..20 {
+    for _ in 0..seconds * 2 {
         tokio::time::sleep(Duration::from_millis(500)).await;
 
         match ask(
@@ -198,7 +296,7 @@ async fn settle(page: &Webview, script: &str, want: &str) -> Result<(), String> 
         }
     }
 
-    Err("no answer in 10 seconds".into())
+    Err(format!("no answer in {seconds} seconds"))
 }
 
 /// A Tauri call from the page fails or goes unanswered; only an answer is a failure.
@@ -211,7 +309,7 @@ async fn refused(page: &Webview, call: &str) -> Result<(), String> {
     ]
     .concat();
 
-    match settle(page, &script, "\"answered\"").await {
+    match settle(page, &script, "\"answered\"", 10).await {
         Ok(()) => Err("it was answered".into()),
         Err(why) if why == "the script didn't run" => Err(why),
         Err(_) => Ok(()),

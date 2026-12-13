@@ -1,8 +1,8 @@
 # The desktop app against a real Sharkord, at the release the bridges were last checked against
 # (`SHARKORD_REF` in scripts/check-sharkord.py). A debug build with the `e2e` feature adds the server,
-# opens its page and checks the isolation from inside it (desktop/src-tauri/src/e2e.rs). Shiver only
-# connects over https, so Caddy serves Sharkord on https://localhost:8443 with its own CA, trusted
-# for the run.
+# signs in, opens its page and checks the isolation and the bridges' selectors from inside it
+# (desktop/src-tauri/src/e2e.rs). Shiver only connects over https, so Caddy serves Sharkord on
+# https://localhost:8443 with its own CA, trusted for the run.
 name: End to end
 
 on:
@@ -43,7 +43,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-            xvfb dbus caddy
+            xvfb dbus caddy gnome-keyring
           sudo systemctl stop caddy || true
 
       - name: Build the app with the probe
@@ -81,7 +81,9 @@ jobs:
         env:
           SHIVER_E2E_ORIGIN: https://localhost:8443
           LANG: en_GB.UTF-8
-        run: timeout 300 dbus-run-session -- xvfb-run -a target/debug/shiver
+        # signing in stores the session in the OS keychain: a keyring, unlocked, inside the session bus
+        run: |
+          timeout 300 dbus-run-session -- sh -c             'printf e2e | gnome-keyring-daemon --unlock --components=secrets > /dev/null && xvfb-run -a target/debug/shiver'
 
       - name: Logs
         if: failure()
