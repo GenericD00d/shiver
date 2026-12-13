@@ -111,16 +111,11 @@ in with the `e2e` feature evaluates in the page through the same `eval_with_call
 so it sees what a page sees. It never ships: releases don't build the feature.
 
 **Consequences:** CI runs it on Linux only, against Sharkord at the release the bridges match, served
-by Caddy with its own CA, which the runner trusts. It needs no account, so it checks the isolation
+by Caddy with its own CA, which the runner trusts; desktop trusts the OS store for servers (2026-12-13). It needs no account, so it checks the isolation
 but not yet the selectors a signed-in page shows (SHV-4) or the fullscreen notice.
 
 ## Open items
 
-- **Servers are trusted through the OS store too.** The desktop crate turns on reqwest's
-  `rustls-tls-native-roots`, which Cargo's feature unification also gives the shared client, so the
-  desktop app trusts both Mozilla's roots and the OS store for servers, against the 2026-09-24
-  decision. The end-to-end check relies on it to trust Caddy's CA; fixing it means giving the probe
-  its own root.
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
   ship until Shiver answers those requests itself. See SECURITY.md.
