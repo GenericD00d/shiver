@@ -66,6 +66,11 @@ CONTRACTS = [
         r'className="messages-group"',
     ),
     (
+        "a pending attachment's remove button shows only on hover, in a `group ... w-48` card (touch styles)",
+        "apps/client/src/components/channel-view/text/preview-file.tsx",
+        r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*group-hover:opacity-100',
+    ),
+    (
         "the plugin store on `window.__SHARKORD_STORE__` (sharkordStore)",
         "apps/client/src/features/server/plugins/plugin-store.ts",
         r"window\.__SHARKORD_STORE__\s*=",
@@ -124,6 +129,16 @@ CONTRACTS = [
         "the client subscribing to new messages only once it has joined (watchDmActivity asks then)",
         "apps/client/src/features/server/actions.ts",
         r"joinServer\.query[\s\S]*?initSubscriptions\(\)",
+    ),
+    (
+        "a channel's read state on the `channels.onReadStateUpdate` subscription (watchDmActivity's onRead)",
+        "apps/server/src/routers/channels/index.ts",
+        r"onReadStateUpdate:\s*onChannelReadStatesUpdateRoute",
+    ),
+    (
+        "a read publishing its channel's count to all the user's sessions (watchDmActivity's onRead)",
+        "apps/server/src/helpers/mark-channel-as-read.ts",
+        r"publishFor\(userId, ServerEvents\.CHANNEL_READ_STATES_UPDATE, \{\s*channelId,\s*count:",
     ),
     (
         "new messages on the `messages.onNew` subscription (watchDmActivity)",

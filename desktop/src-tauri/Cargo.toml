@@ -11,6 +11,10 @@ rust-version.workspace = true
 name = "shiver_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# the end-to-end probe (src/e2e.rs): CI only, never in a release
+e2e = []
+
 [build-dependencies]
 tauri-build.workspace = true
 

@@ -33,7 +33,7 @@ each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must-not-bre
 |---|---|---|
 | A server's page: its own client, or anything that server serves | The server's webview | Origin pinning on every navigation; no IPC and no capability; on desktop, commands only from Shiver's own webviews; on Android, no commands while a server page is up |
 | What a page reports about itself | The desktop drain, Android's page reads | Size caps, strict parsing, and nothing believed beyond that page's own entry. A reported Disconnect only stops Shiver signing that entry in |
-| A server's API answers and socket frames | `shiver_core::probe` and `login`, `sharkord_client` | https only, Mozilla's roots, no redirects, size caps, text cleaned before it is shown |
+| A server's API answers and socket frames | `shiver_core::probe` and `login`, `sharkord_client` | https only; Mozilla's roots, plus the OS trust store on desktop; no redirects, size caps, text cleaned before it is shown |
 | Links a page hands over | `Openings`, `links::decide` | Rationed, from the page on screen only, opened after a native dialog or a site trusted from that same server |
 | `sharkord://` links, which any website can send | `deep_link` | They only fill in the add screen, under the same address rules as a typed address |
 | Other users of a server running the companion plugin | The plugin's actions | Per-user rate limits, push endpoints vetted and pinned, and no markup from stored text |
@@ -73,12 +73,15 @@ Roughly, anything that breaks one of the boundaries Shiver claims:
 
 ## Design decisions worth knowing
 
-- **Servers are checked against Mozilla's root set only**, not the OS trust store —
-  `rustls-tls-webpki-roots` for the websocket and reqwest's `rustls-tls` for http. A server behind a
-  private CA will not connect even if the machine trusts it. That is a deliberate trade and it is
-  also why "could not reach the server" is sometimes a certificate problem. The desktop updater is
-  the exception: `tauri-plugin-updater` brings its own client, which uses the OS trust store; what it
-  downloads must still carry a valid signature.
+- **Which certificates a server may use depends on the platform.** On desktop, Shiver's own
+  connections (sign-in, the API and the websocket) trust Mozilla's root set and the OS trust store
+  (`rustls-tls-native-roots` in `desktop/src-tauri/Cargo.toml`), as the server's page in its
+  webview already does, so a server behind a private CA the machine trusts can be signed in to.
+  On Android they trust Mozilla's root set only (`rustls-tls-webpki-roots` for the websocket and
+  reqwest's `rustls-tls` for http), so a server behind a private CA won't connect there, which is
+  also why "could not reach the server" is sometimes a certificate problem. The desktop updater
+  brings its own client, which uses the OS trust store; what it downloads must still carry a valid
+  signature.
 - **https is required everywhere**, with no exemption for localhost or a private address.
 - **Server pages cannot call Shiver.** Tauri refuses commands from remote origins, and desktop also
   refuses any command not sent by Shiver's own webviews, which navigate only within Shiver's exact
@@ -91,7 +94,15 @@ Roughly, anything that breaks one of the boundaries Shiver claims:
   that server in a dialog the page cannot draw over; a log out or removal forgets the answer. The
   one exception is the microphone for the page holding your call, which may have it again while
   hidden (a call can ask anew), and only once you said yes. A stream a page started on screen keeps
-  running when you switch away, as a call must. WebKitGTK on Linux refuses.
+  running when you switch away, as a call must. WebKitGTK on Linux refuses. On Windows, if Shiver
+  can't put its camera, microphone and download handlers on a page, it closes the page and says so
+  rather than leave WebView2's own answers in charge.
+- **A fullscreen page covers Shiver's chrome, so Shiver says whose it is.** On desktop, a page
+  that goes truly fullscreen (one click is enough) is stretched over the rail and the bell, and
+  could draw a copy of them or of another server's sign-in. So, as browsers do, Shiver shows its
+  own notice above the page for four seconds, naming the server's address and how to leave (Esc),
+  in a webview the page can't draw over. Pages can't fake fullscreen: the bridge reads the
+  browser's own getter, captured before page scripts run.
 - **Which server holds your call is each page's own word.** Shiver keeps one call across servers
   from what each page reports about itself, so a server on screen can claim a call it is not in.
   Every other server then refuses to join voice, and the mute shortcut acts on the claimant, until

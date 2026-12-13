@@ -69,11 +69,13 @@ scripts/check.sh           every local check (--quick: the ones that need no bui
 scripts/check-docs.py      checks the docs follow docs/standards.md (identical in every Shiver repo)
 scripts/check-version.py   checks the workspace and tauri.conf.json versions agree, the plugin's manifest and
                            package.json agree, and CHANGELOG.md has an entry for the version
+scripts/check-evals.py     checks every value the Rust cores format into a page script comes from serde_json
 scripts/check-sharkord.py  checks Sharkord still has the test ids, storage keys, classes and conventions the bridges
                            and the plugin's client half match (`SHARKORD_REF`, the commit last checked against;
                            `--latest` for its default branch)
 .github/workflows/checks.yml  CI; audit.yml: the dependency audit, on every push and weekly;
-                              sharkord.yml: the Sharkord check against its latest, weekly
+                              sharkord.yml: the Sharkord check against its latest, weekly;
+                              e2e.yml: the desktop app against a real Sharkord, behind Caddy
 ```
 
 ## Modules
@@ -240,6 +242,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     pages: `push_visibility`, `push_theme`, `push_voice_lock`, `push_muted`, `push_notify_level`,
     `run_voice_action`, `mark_all_read`); `links` (`ask_to_open`: a native dialog before a page's
     link opens).
+- **`e2e`** (only with the `e2e` feature, never in a release): with `SHIVER_E2E_ORIGIN` set, adds that
+  server, signs in, opens its page and checks the isolation and the bridges' selectors from inside
+  it, then exits. Run by `e2e.yml`.
 - **`drain`**: polls pages' `__SHIVER_DRAIN__`.
   - Pages on screen, connecting or in a call are polled every 0.75 s, the rest about every 2 s. An
     unchanged page answers null.
@@ -334,7 +339,7 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
       Shiver's page, and the rail redrawn, if the name or logo changed.
     - `session_states`/`SessionStates`: signed out, password kept, problems, plugins.
   - Push: `push_status`, `set_push_server`, `set_push_distributor`; `PushStatus`, `PushServer`.
-  - Feed: `unread_counts`, `list_dms`.
+  - Feed: `unread_counts`, `mark_server_read`, `list_dms`.
   - `select_server`: waits for its join place, counting down on Shiver's page through
     `shiver://join-wait`. A newer choice made meanwhile wins. Without a DM user, it takes one the
     screens over the last page queued for it.
@@ -372,7 +377,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     server left goes unwatched for `WATCH_GRACE`, one timer for all; tasks started under the lock that
     found them missing); `set_background` (the server on screen is watched by the core after
     `WATCH_GRACE` in the background); `restart`; `Watch` (each connection takes a join place first);
-    `replace_mutes`; `watch_mutes` (not in the background); `INBOX_EVENT`.
+    `replace_mutes`; `mark_read` (the floor raised to the counts now); `watch_mutes` (not in the
+    background); `INBOX_EVENT`.
   - `inbox/sessions.rs`: sessions and secret storage, on one writer thread, in order.
     - `restore` holds back the socket of the server about to open.
     - `session_for` renews a due session in the background, and an expired one first. A renewal is
@@ -384,7 +390,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `DmEntry`; the page on screen's own list (`page_dms`, `PageDm`: bounded, names cleaned, pictures
     from its origin only) and times (`messages_seen`), kept per entry and never past now.
 - **`notify`**: the Android notification per server for what the core's connections hear
-  (`Notices`: one post per burst, summarised). `announce`, `clear`, `forget`,
+  (`Notices`: one post per burst, summarised). `announce`, `clear`, `clear_read` (whoever posted
+  it, once nothing is unread), `forget`,
   `report_watch_problem`; ids shared with `PushReceiver`.
 - **`webview`**: the single webview (`main_window`).
   - `Showing`: home; the current server and whether it loaded; a stray page from history; a pending
@@ -393,7 +400,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `loading_ticket` (one server page load, so a later check knows it is still that load),
     `queue_dm`/`take_queued_dm`, `set_background`, `in_background`, `kept_by_page`.
   - `show_server`; `show_failed` (back to Shiver's page with `#failed=<id>`); `go_home`;
-    `open_dm_in_page` (`__SHIVER_OPEN_DM__` in the loaded page on screen); `emit_home` (events only
+    `open_dm_in_page` (`__SHIVER_OPEN_DM__` in the loaded page on screen); `mark_all_read_in_page`
+    (`__SHIVER_MARK_ALL_READ__`, likewise); `emit_home` (events only
     while Shiver's page is up, and to the screens over a page); `without_seed`.
   - `install_bridge`/`PageContext`: that entry's own config only.
   - `read_mutes`: the page's mutes, outside links, and the retired push endpoints the plugin
@@ -460,7 +468,7 @@ Kotlin in each plugin's `android/src/main/java`.
 | `session.ts` | `installSessionShim`, `takeSeedFromLocation`, `AUTO_LOGIN*` (session kept off disk) |
 | `bridge/dom.ts` | `hasLucideIcon`, `ensureStyle`, `defineHook`, `onDomSettled` (hands callbacks what changed), `touched`, `isTopFrame`, `whenDocumentReady`, `installExternalLinks` |
 | `bridge/sharkord.ts` | Sharkord store types; test-id selectors (`SIDEBAR`, `CHANNEL_ITEM`, `DM_ITEM`…); `sharkordStore`, `watchStore`; pure store reads (`notificationTarget`/`NotificationTarget`: a notification's author and channel from its title, in any of the client's languages, the channel before or after the author; `notificationAuthor`: the author of one that names its channel, the desktop api's; `dmPartnerId`, `findDmChannelIdByUserName`, `readDms`/`DmChannel`, `fileUrl`; tested in `sharkord.test.ts`); `notificationFlags` (Sharkord's own notification switches for a level), `notifyAllows`, `rowName`, `dmRowName`, `isDmRowFor` (a DM row by its exact name), `channelOfRow`, `markAllChannelsRead`, `installMuteStyles` (a muted row's unread pill hidden, by Sharkord's own dimming), `pressEscape`, `closeDialog` (Sharkord's topmost open dialog, as Escape), `IMAGE_VIEWER`, `RECONNECTING_OVERLAY`, `SIDE_PANEL`, `NARROW`, `SHIVER_PLUGIN_ID` |
-| `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
+| `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `onRead`, a channel read to the end on any of the user's devices (`channels.onReadStateUpdate` with a count of 0); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
 | `bridge/mutes.ts` | Sharkord's own mute (0.0.27) as the face of Shiver's synced list: `watchSharkordMutes` (Storage reads and writes of `SHARKORD_MUTES_KEY`; a write diffed against what Sharkord last read or wrote names the channel toggled), `seedSharkordMutes` (Shiver's list, for Sharkord's next load), `readMutes`, `toggledBetween` |
 | `bridge/plugin.ts` | `callPlugin`, `waitForPlugin`, `syncMutesWithPlugin`, `pushMutesToPlugin`, `storeReadFloor` |
 | `bridge/channel-menu.ts` | "Mark all as read" added to Sharkord's channel menu (right-click, long press), which since 0.0.27 everyone gets, with its own mute item. `installChannelMenu` (`ChannelMenuSetup`), `channelPressed`, `requestChannelMenu`, `closeOpenMenu` (any Sharkord menu, as Escape) |
@@ -550,7 +558,7 @@ Kotlin in each plugin's `android/src/main/java`.
     `overlay`.
 - **mobile/bridge**:
   - `index.ts`: install, `seedSession`, `installDmList` (`__SHIVER_DMS__`: this server's
-    conversations once joined, when they changed), `__SHIVER_OPEN_DM__`.
+    conversations once joined, when they changed), `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`.
   - `edit.ts`: `installEditInComposer`, an open edit's box over the composer's text area. Send saves
     it, with a bar with Cancel above.
   - `home.ts`: `setHome`, `goHome`, `openRail` and `installRailSwipe`. Back (after closing a menu or
@@ -609,7 +617,8 @@ Kotlin in each plugin's `android/src/main/java`.
 3. In the page, `installSessionShim` (`shared/web/session.ts`) serves the session to Sharkord's
    auto-login from memory, so it never reaches the page's storage.
 4. The drain polls the page through `__SHIVER_DRAIN__` and applies what it reports: ready, signed
-   out, notifications, mutes, voice, links, shortcuts and errors.
+   out, notifications, channels read (here or on another device, which mark the feed's entries for
+   them read), mutes, voice, links, shortcuts and errors.
 
 ### Opening a server on Android
 
@@ -678,7 +687,8 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
 ### Page hooks: Android
 
 `__SHIVER__` (config), `__SHIVER_MUTED__`, `__SHIVER_OPEN__`, `__SHIVER_SEEN__`, `__SHIVER_DMS__`,
-`__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MOBILE_INSTALLED__`,
+`__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`,
+`__SHIVER_MOBILE_INSTALLED__`,
 `__SHIVER_SESSION_SHIM__`, `__SHIVER_SET_THEME__` (with the shared `_SET_SOUND_VOLUME__` and
 `_SET_ATTACHMENT_CARDS__`: a settings change applied in place).
 
