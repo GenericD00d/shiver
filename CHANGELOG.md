@@ -12,6 +12,9 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ### Fixed
 
+- Android: editing a message shows the text being edited again, in the composer, which now grows
+  with it. On Sharkord 0.0.31 and newer the edit box was hidden under the composer and pushed out
+  of line.
 - Android: an attachment added to a message can be removed before sending. Its remove button
   showed only on mouse hover.
 - Android: picking a reaction from a held message's toolbar now closes the toolbar.

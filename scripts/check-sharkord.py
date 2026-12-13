@@ -61,6 +61,11 @@ CONTRACTS = [
         r"import \{[^}]*\bHash\b[^}]*\} from 'lucide-react'[\s\S]*<Hash className",
     ),
     (
+        "messages come in `.messages-group` runs, whose containment the edit lifts (mobile edit.ts)",
+        "apps/client/src/components/channel-view/text/messages-group.tsx",
+        r'className="messages-group"',
+    ),
+    (
         "a pending attachment's remove button shows only on hover, in a `group ... w-48` card (touch styles)",
         "apps/client/src/components/channel-view/text/preview-file.tsx",
         r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*group-hover:opacity-100',

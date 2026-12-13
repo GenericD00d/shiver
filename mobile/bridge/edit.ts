@@ -15,6 +15,8 @@ import { COMPOSE_EDITOR, MESSAGE_ITEM } from '../../shared/web/bridge/sharkord';
 /** Sharkord's composer, and the row in it that holds its text area and buttons. */
 const COMPOSER = '[class~="compose-container"]';
 const COMPOSE_ROW = '[class~="compose-scroll-row"]';
+/** a run of one author's messages; Sharkord renders it with `content-visibility: auto` */
+const MESSAGES_GROUP = '.messages-group';
 
 /** the edit box while it is over the composer */
 const EDIT_BOX = 'shiver-edit-box';
@@ -22,12 +24,17 @@ const EDIT_BOX = 'shiver-edit-box';
 const EDITED_ROW = 'shiver-edited-row';
 /** the composer while an edit covers it */
 const COVERED = 'shiver-composer-covered';
+/** the edited message's group, its containment lifted */
+const EDITED_GROUP = 'shiver-edited-group';
 const EDIT_BAR = 'shiver-edit-bar';
 
 const STYLES = `
-.${EDIT_BOX} { position: fixed !important; z-index: 45; box-sizing: border-box; max-height: 40vh; overflow-y: auto; margin: 0 !important; }
+.${EDIT_BOX} { position: fixed !important; z-index: 45; box-sizing: border-box; max-height: 35vh; overflow-y: auto; margin: 0 !important; }
 /* Sharkord's "Press Enter to save": Send does that here */
 .${EDIT_BOX} > span { display: none; }
+/* content-visibility: auto contains paint, which would make the fixed box relative to the group and
+   clip it to the group, out of sight under the composer */
+.${EDITED_GROUP} { content-visibility: visible !important; }
 .${EDITED_ROW}::after { content: 'Editing below'; display: block; font-size: 12px; font-style: italic; opacity: 0.6; }
 .${COVERED} ${COMPOSE_ROW} > :first-child { visibility: hidden; }
 /* what would land in the composer rather than the edit */
@@ -111,16 +118,21 @@ function press(box: HTMLElement, key: 'Enter' | 'Escape') {
   editor.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
 }
 
-/** Puts the box over the composer's text area, and the bar above the box. */
+/**
+ * Grows the composer's (hidden) text area to the box's height, as typing there would, then puts the
+ * box over it and the bar above the composer. The box has no background: the composer's shows through.
+ */
 function place({ box, composer, bar }: Editing) {
-  const area = composer.querySelector<HTMLElement>(`${COMPOSE_ROW} > :first-child`) ?? composer;
+  const area = areaOf(composer);
+
+  area.style.minHeight = `${box.offsetHeight}px`;
+
   const target = area.getBoundingClientRect();
   const whole = composer.getBoundingClientRect();
   const fromBottom = window.innerHeight - target.bottom;
 
   box.style.left = `${target.left}px`;
   box.style.width = `${target.width}px`;
-  box.style.minHeight = `${target.height}px`;
   box.style.top = 'auto';
   box.style.bottom = `${fromBottom}px`;
 
@@ -136,7 +148,12 @@ function place({ box, composer, bar }: Editing) {
 
   bar.style.left = `${whole.left}px`;
   bar.style.width = `${whole.width}px`;
-  bar.style.bottom = `${window.innerHeight - box.getBoundingClientRect().top}px`;
+  bar.style.bottom = `${window.innerHeight - Math.min(whole.top, box.getBoundingClientRect().top)}px`;
+}
+
+/** The text area the edit box covers. */
+function areaOf(composer: HTMLElement) {
+  return composer.querySelector<HTMLElement>(`${COMPOSE_ROW} > :first-child`) ?? composer;
 }
 
 function start(row: HTMLElement, box: HTMLElement, composer: HTMLElement): Editing {
@@ -157,7 +174,6 @@ function start(row: HTMLElement, box: HTMLElement, composer: HTMLElement): Editi
   bar.append(label, cancel);
   document.body.appendChild(bar);
 
-  box.style.background = background;
 
   const isSend = (target: EventTarget | null) => {
     const button = target instanceof Element ? target.closest('button') : null;
@@ -195,10 +211,12 @@ function start(row: HTMLElement, box: HTMLElement, composer: HTMLElement): Editi
     resized.disconnect();
     bar.remove();
     row.classList.remove(EDITED_ROW);
+    row.closest(MESSAGES_GROUP)?.classList.remove(EDITED_GROUP);
     box.classList.remove(EDIT_BOX);
     composer.classList.remove(COVERED);
 
-    for (const property of ['left', 'width', 'min-height', 'top', 'bottom', 'background']) box.style.removeProperty(property);
+    for (const property of ['left', 'width', 'top', 'bottom']) box.style.removeProperty(property);
+    areaOf(composer).style.removeProperty('min-height');
   };
 
   return current;
@@ -220,6 +238,7 @@ function check() {
 
   // again each time: a render of Sharkord's that changes these class names drops Shiver's
   open.row.classList.add(EDITED_ROW);
+  open.row.closest(MESSAGES_GROUP)?.classList.add(EDITED_GROUP);
   open.box.classList.add(EDIT_BOX);
   composer.classList.add(COVERED);
   place(editing);
