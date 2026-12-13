@@ -80,6 +80,7 @@ pub fn run() {
             commands::delete_folder,
             commands::set_folder_expanded,
             commands::unread_counts,
+            commands::mark_server_read,
             commands::session_states,
             commands::list_dms,
             commands::refresh_server_info,

@@ -56,6 +56,33 @@ body {
   background: transparent;
 }
 
+/* The fullscreen notice's webview is a fixed strip; the notice is a pill centred in it, the same in
+   every theme, since it has no settings to read. */
+.fullscreen-notice-root {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.fullscreen-notice {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(20, 20, 24, 0.92);
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100vw - 8px);
+}
+
+.fullscreen-notice kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 4px;
+  font-family: inherit;
+}
+
 /* The bell's webview is a fixed 48x48 that never resizes, so the button simply centres in it. */
 .bell-root {
   height: 100%;
