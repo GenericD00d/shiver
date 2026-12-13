@@ -10,6 +10,9 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 - On Windows, if Shiver can't guard a server page's camera, microphone and downloads, it now closes
   the page and says so, instead of opening it with WebView2's own defaults. Opening the server again
   retries.
+- `serde_json` 1.0.157 (RUSTSEC-2026-0650: parsing a `Value` from untrusted input could overflow the
+  stack; RUSTSEC-2026-0649 and RUSTSEC-2026-0659). Shiver parses servers' answers with it. Lockfile
+  only.
 
 ## 0.2.10 (2026-12-04)
 
