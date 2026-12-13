@@ -10,6 +10,13 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 - Android: "Mark all as read" in a server's rail menu, as on the desktop. It clears the server's
   badge, and marks its channels read in Sharkord too when that server is the one on screen.
 
+### Fixed
+
+- Android: a server's notification goes away once its messages are read somewhere else, such as on
+  the desktop or in a browser. It used to stay up as a ghost, and the next notification counted
+  those messages again in its "and N more". This includes a notification posted by a push wake-up
+  while Shiver was closed.
+
 ### Security
 
 - When a server's page goes full screen on desktop, Shiver now shows a notice above it for a few
