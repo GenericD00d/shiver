@@ -25,12 +25,10 @@ import {
   COMPOSE_EDITOR,
   installMuteStyles,
   markAllChannelsRead,
-  NARROW,
   notificationAuthor,
   notificationTarget,
   notifyAllows,
   type SharkordState,
-  SIDE_PANEL,
   watchStore
 } from '../../shared/web/bridge/sharkord';
 import { applyPageTheme } from '../../shared/web/bridge/theme';
@@ -290,14 +288,14 @@ function install(shiver: ShiverConfig) {
 
 /**
  * Keeps Sharkord's controls clear of Shiver's bell, a 48px webview (`BELL_SIZE` in `webviews.rs`)
- * over the top-right corner: pads the top bar (found by its column template, its own) and a
- * side panel's header while it covers a narrow page, and moves a right-hand sheet's close button
- * out from under it.
+ * over the top-right corner: pads the top bar before 0.0.34 (found by its column template, its
+ * own), and the headers that can reach that corner (the main one, and those of the columns to its
+ * right, which have a left border), and moves a right-hand sheet's close button out from under it.
  */
 function reserveTopBarSpace() {
   ensureStyle('shiver-topbar-reserve').textContent = `
 [class~="grid-cols-[1fr_minmax(320px,1.4fr)_1fr]"] { padding-right: 48px !important; }
-@media ${NARROW} { ${SIDE_PANEL} .h-12.border-b { padding-right: 48px !important; } }
+main > [class~="h-12"][class~="border-b"], [class~="isolate"][class~="border-l"] [class~="h-12"][class~="border-b"] { padding-right: 48px !important; }
 [data-slot="sheet-content"][class~="right-0"] > button[class~="top-4"][class~="right-4"] { right: 64px !important; }
 `;
 }

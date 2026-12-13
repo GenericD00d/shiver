@@ -2,7 +2,7 @@
 
 import { MAX_SOUND_VOLUME } from '../settings';
 import { defineHook, ensureStyle, onDomSettled, touched } from './dom';
-import { FILE_CARD, MESSAGE_WRAPPER, NARROW, SIDE_PANEL } from './sharkord';
+import { FILE_CARD, MESSAGE_WRAPPER, NARROW, OLD_SIDE_PANEL, SIDE_PANEL } from './sharkord';
 
 declare global {
   interface Window {
@@ -165,12 +165,13 @@ ${selector}:hover { background-color: ${hoverBg} !important; color: ${hoverColor
 }
 
 /**
- * Sharkord hides its voice-channel chat and thread panels on a narrow page, so opening one there
- * did nothing; it covers the page instead (its own × closes it), under Sharkord's dialogs and menus.
+ * Sharkord before 0.0.34 hides its voice-channel chat and thread panels on a narrow page, so opening
+ * one there did nothing; it covers the page instead (its own × closes it), under Sharkord's dialogs
+ * and menus. 0.0.34 and newer cover the page themselves.
  */
 export function installSidePanels() {
   ensureStyle('shiver-side-panels').textContent = `@media ${NARROW} {
-${SIDE_PANEL} { display: flex !important; position: fixed !important; inset: 0 !important; width: auto !important; border: 0 !important; z-index: 45; }
+${OLD_SIDE_PANEL} { display: flex !important; position: fixed !important; inset: 0 !important; width: auto !important; border: 0 !important; z-index: 45; }
 }`;
 }
 
@@ -187,7 +188,7 @@ export function installComposerWrap() {
 
 /** Closes the side panel covering a narrow page, the topmost if two are; true when there was one. */
 export function closeSidePanel() {
-  const panel = window.matchMedia(NARROW).matches ? [...document.querySelectorAll(SIDE_PANEL)].pop() : undefined;
+  const panel = window.matchMedia(NARROW).matches ? [...document.querySelectorAll(`${SIDE_PANEL}, ${OLD_SIDE_PANEL}`)].pop() : undefined;
   const close = panel?.querySelector('button svg.lucide-x')?.closest('button');
 
   close?.click();

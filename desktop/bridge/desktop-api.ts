@@ -12,6 +12,7 @@
  */
 
 import { ensureStyle } from '../../shared/web/bridge/dom';
+import { SERVER_MENU_DISCONNECT } from '../../shared/web/bridge/sharkord';
 
 /** The api version this bridge speaks; Sharkord's client must ask for exactly this one. */
 export const DESKTOP_API_VERSION = 1;
@@ -330,12 +331,20 @@ export function installDesktopApi(setup: DesktopSetup) {
 }
 
 /**
- * The buttons in the client's top bar's left cell, a desktop app's only: its server list's toggle
- * (Shiver's rail is always shown) and, since Sharkord 0.0.29, "desktop settings" (the rail has its
- * own settings button). The top bar is found by its column template, its own in every version (it
- * is `lg:grid` before 0.0.29 and `grid` in a desktop app since).
+ * Hides what the client offers a desktop app only: its server list's toggle (Shiver's rail is always
+ * shown) and, since Sharkord 0.0.29, "desktop settings" (the rail has its own settings button).
+ * Before 0.0.34 they are the buttons in the top bar's left cell, found by its column template (its
+ * own in every version: `lg:grid` before 0.0.29 and `grid` in a desktop app since). From 0.0.34 they
+ * are menu items: the server menu's only item without a test id, with its separator, right before
+ * Disconnect; and the second and last item of the settings button's menu, the only menu opening
+ * upwards and aligned to its end.
  */
 function hideDesktopButtons() {
-  ensureStyle('shiver-desktop-api').textContent =
-    '[class~="grid-cols-[1fr_minmax(320px,1.4fr)_1fr]"] > div:first-child > button { display: none !important; }';
+  const disconnect = `+ ${SERVER_MENU_DISCONNECT}`;
+
+  ensureStyle('shiver-desktop-api').textContent = `
+[class~="grid-cols-[1fr_minmax(320px,1.4fr)_1fr]"] > div:first-child > button,
+[role="menuitem"]:not([data-testid]):has(+ [role="separator"] ${disconnect}),
+[role="menuitem"]:not([data-testid]) + [role="separator"]:has(${disconnect}),
+[role="menu"][data-side="top"][data-align="end"] > [role="menuitem"]:nth-child(2):last-child { display: none !important; }`;
 }

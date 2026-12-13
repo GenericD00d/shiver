@@ -143,6 +143,16 @@ unlocked keyring for the session. It checks the selectors every signed-in page s
 only in one state (reconnecting, reactions, file cards) and the fullscreen notice aren't covered
 yet.
 
+## 2026-12-13: Both Sharkord 0.0.33 and 0.0.34 layouts are matched
+
+Sharkord 0.0.34 redesigned its client for phones: the top bar became a header per column, the
+voice-chat and thread panels cover a narrow page themselves, and a desktop app's server-list and
+settings buttons became menu items. Servers update when their admins choose, so for a while Shiver
+meets both. The bridges match each version's markup side by side (`SIDE_PANEL` and
+`OLD_SIDE_PANEL`, both muted-name shapes, the old top bar beside the new headers), and
+`scripts/check-sharkord.py` pins 0.0.34 while listing the classes kept for 0.0.33
+(`FORMER_CLASSES`). Drop those with the code once servers have moved on.
+
 ## Open items
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
