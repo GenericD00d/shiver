@@ -33,7 +33,7 @@ each line, and their tests, are in [AGENTS.md](AGENTS.md#rules-that-must-not-bre
 |---|---|---|
 | A server's page: its own client, or anything that server serves | The server's webview | Origin pinning on every navigation; no IPC and no capability; on desktop, commands only from Shiver's own webviews; on Android, no commands while a server page is up |
 | What a page reports about itself | The desktop drain, Android's page reads | Size caps, strict parsing, and nothing believed beyond that page's own entry. A reported Disconnect only stops Shiver signing that entry in |
-| A server's API answers and socket frames | `shiver_core::probe` and `login`, `sharkord_client` | https only, Mozilla's roots, no redirects, size caps, text cleaned before it is shown |
+| A server's API answers and socket frames | `shiver_core::probe` and `login`, `sharkord_client` | https only, Mozilla's roots (desktop: and the OS trust store), no redirects, size caps, text cleaned before it is shown |
 | Links a page hands over | `Openings`, `links::decide` | Rationed, from the page on screen only, opened after a native dialog or a site trusted from that same server |
 | `sharkord://` links, which any website can send | `deep_link` | They only fill in the add screen, under the same address rules as a typed address |
 | Other users of a server running the companion plugin | The plugin's actions | Per-user rate limits, push endpoints vetted and pinned, and no markup from stored text |
@@ -73,12 +73,14 @@ Roughly, anything that breaks one of the boundaries Shiver claims:
 
 ## Design decisions worth knowing
 
-- **Servers are checked against Mozilla's root set only**, not the OS trust store —
-  `rustls-tls-webpki-roots` for the websocket and reqwest's `rustls-tls` for http. A server behind a
-  private CA will not connect even if the machine trusts it. That is a deliberate trade and it is
-  also why "could not reach the server" is sometimes a certificate problem. The desktop updater is
-  the exception: `tauri-plugin-updater` brings its own client, which uses the OS trust store; what it
-  downloads must still carry a valid signature.
+- **Which certificates a server is checked against differs by platform.** On desktop, the core's
+  http and websocket clients trust Mozilla's roots and the OS trust store, as the webviews do
+  (`rustls-tls-native-roots` in `desktop/src-tauri/Cargo.toml`), so a server behind a private CA
+  the machine trusts works in its page, at sign-in and in the background alike. The cost is that
+  anything able to add a root to the OS store is trusted for every server. On Android the core
+  trusts Mozilla's roots only, so a server behind a private CA won't connect there, and "could not
+  reach the server" is sometimes a certificate problem. The desktop updater uses the OS trust store
+  too; what it downloads must still carry a valid signature.
 - **https is required everywhere**, with no exemption for localhost or a private address.
 - **Server pages cannot call Shiver.** Tauri refuses commands from remote origins, and desktop also
   refuses any command not sent by Shiver's own webviews, which navigate only within Shiver's exact

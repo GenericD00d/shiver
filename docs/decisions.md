@@ -43,6 +43,8 @@ command and hook.
 **Consequences:** a server behind a private CA does not connect, even if the machine trusts it. The
 desktop updater, which has its own client, uses the OS trust store.
 
+Superseded on desktop on 2026-12-13 (below).
+
 ## 2026-09-25: The companion plugin's server half is one file
 
 **Why:** a server that reloads only a plugin's entry file could otherwise run it against stale
@@ -103,6 +105,18 @@ the stored session, keeping the password. While it is set, `session_for` and `re
 session, so the page gets no seed and `sync` no connection, and the page's own reconnect
 (`reconnect.ts`) leaves the connect form alone. Signing in with Shiver's form, or on the page,
 clears it. Not yet tried on a device.
+
+## 2026-12-13: Desktop trusts the OS store for servers too, at the owner's request
+
+**Decision:** on desktop, the core checks servers against Mozilla's roots and the OS trust store.
+Android stays on Mozilla's roots only.
+
+**Why:** the desktop crate already turned on `rustls-tls-native-roots`, so the core trusts what its
+webviews trust, and a server behind a private CA works at sign-in and in the background as well as
+in its page. The docs still said Mozilla's roots only; the owner chose to keep the behaviour.
+
+**Consequences:** SECURITY.md says which roots each platform trusts. Anything that can add a root
+to the OS store is trusted for every server on desktop, as it already was for the pages.
 
 ## Open items
 
