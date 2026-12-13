@@ -242,7 +242,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `run_voice_action`, `mark_all_read`); `links` (`ask_to_open`: a native dialog before a page's
     link opens).
 - **`e2e`** (only with the `e2e` feature, never in a release): with `SHIVER_E2E_ORIGIN` set, adds that
-  server, opens its page and checks the isolation from inside it, then exits. Run by `e2e.yml`.
+  server, signs in, opens its page and checks the isolation and the bridges' selectors from inside
+  it, then exits. Run by `e2e.yml`.
 - **`drain`**: polls pages' `__SHIVER_DRAIN__`.
   - Pages on screen, connecting or in a call are polled every 0.75 s, the rest about every 2 s. An
     unchanged page answers null.
