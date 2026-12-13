@@ -81,11 +81,12 @@ const PICKER_CLOSE_MS = 100;
 export function afterToolbarClick(target: Element | null, toolbar: Element | null): 'now' | 'if-closed' | null {
   if (!target || !toolbar) return null;
 
+  // first: the picker's emoji are titled like quick reactions (`:grinning:`)
+  if (target.closest(POPOVER)) return 'if-closed';
+
   const quick = target.closest(QUICK_REACTION);
 
-  if (quick) return toolbar.contains(quick) ? 'now' : null;
-
-  return target.closest(POPOVER) ? 'if-closed' : null;
+  return quick && toolbar.contains(quick) ? 'now' : null;
 }
 
 function hideToolbarOnceReacted() {

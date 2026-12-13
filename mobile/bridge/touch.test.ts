@@ -23,6 +23,12 @@ test('a pick in the emoji picker the toolbar opened hides it once the picker clo
   expect(afterToolbarClick(target, toolbar([]))).toBe('if-closed');
 });
 
+test("an emoji in the picker, titled like a quick reaction, still waits for the picker to close", () => {
+  const target = clicked({ 'button[title^=":"][title$=":"]': quickReaction, '[data-radix-popper-content-wrapper]': picker });
+
+  expect(afterToolbarClick(target, toolbar([]))).toBe('if-closed');
+});
+
 test('a quick reaction outside the held toolbar leaves it', () => {
   const target = clicked({ 'button[title^=":"][title$=":"]': quickReaction });
 
