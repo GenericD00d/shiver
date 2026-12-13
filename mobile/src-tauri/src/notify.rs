@@ -190,26 +190,40 @@ pub fn forget(app: &AppHandle, entry_id: &str) {
 
 /// Removes an entry's notification, if one was posted.
 pub fn clear(app: &AppHandle, entry_id: &str) {
-    let announced = app.state::<Notices>().with(|state| {
+    if take(app, entry_id) {
+        remove(app, entry_id);
+    }
+}
+
+/// Removes an entry's notification whoever posted it: `PushReceiver` posts while the app is closed,
+/// and nothing here knows of those. For a server with nothing left unread, so any is a ghost.
+pub fn clear_read(app: &AppHandle, entry_id: &str) {
+    take(app, entry_id);
+    remove(app, entry_id);
+}
+
+/// Forgets what an entry's next notification would summarise; says whether it had posted one.
+fn take(app: &AppHandle, entry_id: &str) -> bool {
+    app.state::<Notices>().with(|state| {
         state.posting.remove(entry_id);
         state.announced.remove(entry_id).is_some()
-    });
-
-    #[cfg(mobile)]
-    if announced {
-        use tauri_plugin_notification::NotificationExt;
-
-        let id = notification_id(app, entry_id);
-        let app = app.clone();
-
-        std::thread::spawn(move || {
-            let _ = app.notification().remove_active(vec![id]);
-        });
-    }
-
-    #[cfg(not(mobile))]
-    let _ = announced;
+    })
 }
+
+#[cfg(mobile)]
+fn remove(app: &AppHandle, entry_id: &str) {
+    use tauri_plugin_notification::NotificationExt;
+
+    let id = notification_id(app, entry_id);
+    let app = app.clone();
+
+    std::thread::spawn(move || {
+        let _ = app.notification().remove_active(vec![id]);
+    });
+}
+
+#[cfg(not(mobile))]
+fn remove(_app: &AppHandle, _entry_id: &str) {}
 
 /// Says once, with a notification, that a server sends more than Shiver accepts.
 pub fn report_watch_problem(app: &AppHandle, entry_id: &str, size: usize) {

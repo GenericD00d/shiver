@@ -19,6 +19,9 @@ python3 scripts/check-docs.py
 step "Versions agree"
 python3 scripts/check-version.py
 
+step "Values evaluated into pages go through serde_json"
+python3 scripts/check-evals.py
+
 step "Web and bridge unit tests"
 bun test shared/web desktop/bridge
 
