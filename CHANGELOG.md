@@ -12,6 +12,7 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ### Fixed
 
+- Android: picking a reaction from a held message's toolbar now closes the toolbar.
 - Desktop: a notification you'd already read no longer comes back unread when the same message
   arrives a second time while a server's page and Shiver's own connection hand over.
 - Desktop: a notification from a server whose page is open in the background is marked read once

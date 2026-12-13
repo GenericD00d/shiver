@@ -23,7 +23,7 @@ step "Values evaluated into pages go through serde_json"
 python3 scripts/check-evals.py
 
 step "Web and bridge unit tests"
-bun test shared/web desktop/bridge
+bun test shared/web desktop/bridge mobile/bridge
 
 step "Companion plugin"
 (cd plugin && for file in server/*.js client/*.js; do node --check "$file"; done && node --test test/*.test.js)
