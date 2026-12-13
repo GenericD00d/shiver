@@ -26,9 +26,16 @@ import subprocess
 import sys
 import tempfile
 
-# The Sharkord commit the bridges were last checked against (client 0.0.33). Bump it after checking
+# The Sharkord commit the bridges were last checked against (client 0.0.34). Bump it after checking
 # the bridges against a newer release.
-SHARKORD_REF = "95fb76101d0cdd572b87f0e45fe09e50e9e581dd"
+SHARKORD_REF = "861725e8368a5a88f439d767d118985384dc44ec"
+
+# Classes Shiver still matches for servers on an older Sharkord, which the pinned one dropped, and
+# what for. Each must still be in Shiver's sources; drop one with the code that matches it.
+FORMER_CLASSES = {
+    "grid-cols-[1fr_minmax(320px,1.4fr)_1fr]": "0.0.33's top bar (hideDesktopButtons, reserveTopBarSpace)",
+    "lg:flex": "0.0.33's side panels, hidden on a narrow page (OLD_SIDE_PANEL)",
+}
 SHARKORD_REPO = "https://github.com/sharkord/sharkord"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -66,9 +73,10 @@ CONTRACTS = [
         r'className="messages-group"',
     ),
     (
-        "a pending attachment's remove button shows only on hover, in a `group ... w-48` card (touch styles)",
+        "a pending attachment, a `group ... w-48` card, whose remove button shows on hover (touch styles; "
+        "0.0.34's `reveal:` shows it on touch too)",
         "apps/client/src/components/channel-view/text/preview-file.tsx",
-        r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*group-hover:opacity-100',
+        r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*(?:group-hover|reveal):opacity-100',
     ),
     (
         "the plugin store on `window.__SHARKORD_STORE__` (sharkordStore)",
@@ -111,9 +119,22 @@ CONTRACTS = [
         r"export const toggleChannelMuted[\s\S]*setLocalStorageItemAsJSON\(\s*LocalStorageKey\.MUTED_CHANNEL_IDS",
     ),
     (
-        "a muted channel's name span dimmed `opacity-50` (its unread pill hidden, `installMuteStyles`)",
+        "a muted channel's name span dimmed `opacity-50`, in a `flex-1` wrapper (its unread pill hidden, "
+        "`installMuteStyles`)",
         "apps/client/src/components/left-sidebar/channels.tsx",
-        r"cn\('flex-1', \{ 'opacity-50': isMuted \}\)",
+        r"className=\"flex min-w-0 flex-1[^\"]*\">\s*<span className=\{cn\('truncate', \{ 'opacity-50': isMuted \}\)\}>",
+    ),
+    (
+        "voice-channel chat and thread panels that cover a narrow page as `max-lg:absolute`, `w-0` when "
+        "closed (SIDE_PANEL), in a `bg-card` column with a left border (the bell's room)",
+        "apps/client/src/components/resizable-sidebar/index.tsx",
+        r"'flex flex-col bg-card border-border relative isolate',\s*isLeftEdge \? 'border-l' : 'border-r',\s*"
+        r"!isOpen && 'w-0[\s\S]*fullscreenBelowLg &&\s*'max-lg:absolute",
+    ),
+    (
+        "each column's header an `h-12 ... border-b` bar, the main one directly in `<main>` (the bell's room)",
+        "apps/client/src/components/content-header/header-bar.tsx",
+        r'<div className="flex h-12 [^"]*border-b ',
     ),
     (
         "the channel menu given to everyone, with its mute item (Shiver adds only \"Mark all as read\")",
@@ -223,12 +244,23 @@ DESKTOP_CONTRACTS = [
         r"dispatchPluginNotificationClick\(target\.pluginId, target\.data\)[\s\S]*jumpToMessage\(target\)",
     ),
     (
-        "only the server-list and desktop-settings buttons in the top bar's left cell (both hidden: the rail "
-        "is always shown and has its own settings)",
-        "apps/client/src/components/top-bar/index.tsx",
-        r"grid-cols-\[1fr_minmax\(320px,1\.4fr\)_1fr\][\s\S]*?<div className=\"flex min-w-0 items-center gap-2\">\s*"
-        r"\{isDesktop && \(\s*<>\s*<Button[^>]*onClick=\{toggleServerList\}[\s\S]*?</Button>\s*"
-        r"<Button[^>]*onClick=\{handleOpenDesktopSettings\}[\s\S]*?</Button>\s*</>\s*\)\}\s*</div>",
+        "the desktop app's server-list item, the server menu's only one without a test id, then a separator, "
+        "right before Disconnect (hidden: the rail is always shown)",
+        "apps/client/src/components/left-sidebar/server-dropdown.tsx",
+        r"<ServerListMenuItem />\s*<DropdownMenuItem\s*data-testid=\{TestId\.SERVER_MENU_DISCONNECT\}",
+    ),
+    (
+        "the server-list item as a test-id-less item and a separator",
+        "apps/client/src/components/left-sidebar/server-list-menu-item.tsx",
+        r"<DropdownMenuItem onClick=\{toggle\}>[^<]*\{[^}]*\}\s*</DropdownMenuItem>\s*<DropdownMenuSeparator />",
+    ),
+    (
+        "the settings button's menu, the only one opening `side=\"top\"` `align=\"end\"`, with desktop settings "
+        "its second and last item (hidden: the rail has its own settings)",
+        "apps/client/src/components/left-sidebar/settings-button.tsx",
+        r'<DropdownMenuContent align="end" side="top">\s*<DropdownMenuItem onClick=\{handleUserSettingsClick\}>'
+        r"[\s\S]*?</DropdownMenuItem>\s*<DropdownMenuItem onClick=\{handleDesktopSettingsClick\}>[\s\S]*?"
+        r"</DropdownMenuItem>\s*</DropdownMenuContent>",
     ),
 ]
 
@@ -302,7 +334,11 @@ def check(sharkord):
         if key not in their_keys:
             problems.append(f"storage key {key!r} is not used by the client")
 
-    for token in sorted(set(re.findall(r'class~="([^"]+)"', ours))):
+    for token, why in FORMER_CLASSES.items():
+        if f'class~="{token}"' not in ours:
+            problems.append(f"former class {token!r} ({why}) is no longer matched: drop it from FORMER_CLASSES")
+
+    for token in sorted(set(re.findall(r'class~="([^"]+)"', ours)) - FORMER_CLASSES.keys()):
         # a whole class, inside a class string (`lg:flex` must not match `flex`)
         if not re.search(r"(?<![\w:/\[-])" + re.escape(token) + r"(?![\w:/\]-])", theirs):
             problems.append(f"class {token!r} no longer appears in the client")
