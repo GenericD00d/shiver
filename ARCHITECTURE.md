@@ -69,6 +69,7 @@ scripts/check.sh           every local check (--quick: the ones that need no bui
 scripts/check-docs.py      checks the docs follow docs/standards.md (identical in every Shiver repo)
 scripts/check-version.py   checks the workspace and tauri.conf.json versions agree, the plugin's manifest and
                            package.json agree, and CHANGELOG.md has an entry for the version
+scripts/check-evals.py     checks every value the Rust cores format into a page script comes from serde_json
 scripts/check-sharkord.py  checks Sharkord still has the test ids, storage keys, classes and conventions the bridges
                            and the plugin's client half match (`SHARKORD_REF`, the commit last checked against;
                            `--latest` for its default branch)
