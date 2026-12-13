@@ -3,6 +3,17 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Fixed
+
+- Desktop and Android work with Sharkord 0.0.34's new layout, and still with older servers:
+  - Desktop: the bell no longer covers the member-list and search buttons in the header.
+  - Desktop: the server menu's "Close Server List" and the settings menu's "Desktop Settings",
+    which did nothing in Shiver, are hidden. The rail is always shown and has its own settings.
+  - Both: a muted channel's unread count is hidden again, matching Shiver's badges.
+  - Android: the back button closes an open voice-channel chat or thread again.
+
 ## 0.2.11 (2026-12-13)
 
 ### Added

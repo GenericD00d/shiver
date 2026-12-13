@@ -60,8 +60,10 @@ export const COMPOSE_EDITOR = '[data-testid="message-compose-editor"]';
 export const IMAGE_VIEWER = '#imagePortal';
 /** Sharkord's "Connection lost" dialog while it retries, over the (blurred, inert) channel */
 export const RECONNECTING_OVERLAY = '[role="alertdialog"][aria-live="polite"][class~="backdrop-blur-sm"]';
-/** Sharkord's voice-channel chat and thread panels while open (a closed one is `w-0`) */
-export const SIDE_PANEL = '.bg-card[class~="hidden"][class~="lg:flex"]:not(.w-0)';
+/** Sharkord's voice-channel chat and thread panels while open (a closed one is `w-0`); from 0.0.34 they cover a narrow page themselves */
+export const SIDE_PANEL = '.bg-card[class~="max-lg:absolute"]:not(.w-0)';
+/** the same before 0.0.34, which hid them on a narrow page (`installSidePanels` shows them) */
+export const OLD_SIDE_PANEL = '.bg-card[class~="hidden"][class~="lg:flex"]:not(.w-0)';
 /** below Tailwind's `lg`, where Sharkord hides its top bar and those panels */
 export const NARROW = '(width < 64rem)';
 export const CONNECT_FORM = '[data-testid="connect-form"]';
@@ -352,8 +354,8 @@ export function markAllChannelsRead() {
   if (typeof selectedChannelId === 'number') selectChannel(selectedChannelId);
 }
 
-/** a muted channel's name, as Sharkord (0.0.27 and newer) dims it in the sidebar */
-const MUTED_NAME = 'span[class~="flex-1"][class~="opacity-50"]';
+/** a muted channel's name, as Sharkord dims it in the sidebar: a row's child from 0.0.27, in a `flex-1` wrapper from 0.0.34 */
+const MUTED_NAME = '> span[class~="flex-1"][class~="opacity-50"], > div[class~="flex-1"] > span[class~="opacity-50"]';
 
 /**
  * Hides a muted channel's unread pill, which Sharkord keeps showing (Shiver's badges leave muted
@@ -362,7 +364,7 @@ const MUTED_NAME = 'span[class~="flex-1"][class~="opacity-50"]';
  */
 export function installMuteStyles() {
   ensureStyle('shiver-mute-style').textContent = `
-${CHANNEL_ITEM}:has(> ${MUTED_NAME}) ${UNREAD_COUNT} { display: none !important; }
+${CHANNEL_ITEM}:has(${MUTED_NAME}) ${UNREAD_COUNT} { display: none !important; }
 ${REACTED_PILL} {
   background-color: color-mix(in srgb, var(--primary) 22%, transparent) !important;
   border-color: var(--primary) !important;
