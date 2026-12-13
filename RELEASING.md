@@ -40,6 +40,9 @@ app release.
 
 They protect different things and neither substitutes for the other.
 
+Where each is on the owner's machine is in `KEYS.local.md`, which is git-ignored: a map with no key
+material, kept only in the owner's checkout.
+
 | | **Desktop update key** | **Android release key** |
 | --- | --- | --- |
 | What | minisign keypair | Java keystore (`.jks`) |
