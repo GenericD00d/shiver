@@ -38,6 +38,8 @@ command and hook.
 
 ## 2026-09-24: Servers are checked against Mozilla's roots only
 
+On desktop, superseded on 2026-10-10 (below); still true on Android.
+
 **Why:** see [SECURITY.md](../SECURITY.md#design-decisions-worth-knowing).
 
 **Consequences:** a server behind a private CA does not connect, even if the machine trusts it. The
@@ -50,6 +52,18 @@ copies of the others.
 
 **Consequences:** `plugin/server/index.js` is long and divided into sections. A test fails if it
 imports anything local.
+
+## 2026-10-10: On desktop, also trust the OS's certificates
+
+**Why:** a server's page in its webview already trusts the OS trust store, so a server behind a
+private CA the machine trusts loaded, but Shiver's own sign-in and watcher refused it. Commit
+b44f00c (the 6 October audit fixes) turned on `rustls-tls-native-roots` for reqwest and
+tokio-tungstenite in the desktop crate. Supersedes the 2026-09-24 entry for desktop; it adds no
+exposure the webviews didn't already have. Recorded on 2026-12-10, when a review found SECURITY.md
+still said Mozilla's roots only; the owner confirmed the behaviour is intended.
+
+**Consequences:** desktop trusts Mozilla's roots and the OS store. Android keeps the bundled roots
+only, so a private-CA server can't be signed in to there.
 
 ## 2026-11-13: Follow the Shiver standard
 
@@ -103,6 +117,18 @@ the stored session, keeping the password. While it is set, `session_for` and `re
 session, so the page gets no seed and `sync` no connection, and the page's own reconnect
 (`reconnect.ts`) leaves the connect form alone. Signing in with Shiver's form, or on the page,
 clears it. Not yet tried on a device.
+
+## 2026-12-10: Shiver's own notice over a fullscreen page
+
+**Why:** a review found that a page in real fullscreen covers Shiver's rail and bell with nothing of
+Shiver's showing, so a hostile server could draw a copy of the rail, an "add server" dialog or
+another server's sign-in. Browsers counter this with an exit notice the page can't cover; embedded
+webviews leave it to the host.
+
+**What:** entering fullscreen (`set_page_fullscreen`) adds a `fullscreen-notice` webview above the
+page for four seconds: the server's host, and "Press Esc to exit". It's a separate webview, added
+after the page, so the page can't draw over it; it takes no commands and the origin comes in its
+URL. Not done: showing it again when the pointer reaches the top edge, as browsers do.
 
 ## 2026-12-11: The end-to-end check runs inside the app
 

@@ -28,7 +28,7 @@ export const railMenu = (
     plugin: server.id in sessions.plugins ? sessions.plugins[server.id] : undefined,
     // a problem watching it is what the size limit raises; the settings list offers the same
     tooLarge: server.id in sessions.problems,
-    canMarkRead: false
+    canMarkRead: true
   });
 };
 
@@ -93,6 +93,8 @@ export const chooseMenuItem = (id: string, actions: MenuActions) => {
       void actions.change(() => api.deleteFolder(target));
       break;
     case 'markread':
+      void actions.change(() => api.markServerRead(target));
+      break;
     case 'plugin':
       break;
   }
