@@ -225,7 +225,7 @@ jobs:
         working-directory: mobile
 
       - name: Bridge tests
-        run: bun test shared/web desktop/bridge
+        run: bun test shared/web desktop/bridge mobile/bridge
 
       # the test ids, storage keys and classes the bridges match, at the Sharkord commit they were
       # last checked against (`sharkord.yml` checks Sharkord's latest weekly)
@@ -238,6 +238,9 @@ jobs:
           for file in server/*.js client/*.js; do node --check "$file"; done
           node --test test/*.test.js
         working-directory: plugin
+
+      - name: Values evaluated into pages go through serde_json
+        run: python3 scripts/check-evals.py
 
       - name: Versions agree
         run: python3 scripts/check-version.py
