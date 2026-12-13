@@ -116,7 +116,6 @@ but not yet the selectors a signed-in page shows (SHV-4) or the fullscreen notic
 
 ## Open items
 
-
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
   ship until Shiver answers those requests itself. See SECURITY.md.
 - **Android SDK 37 and Tauri v3.** The Tauri CLI's new template sets `compileSdk` and `targetSdk`
