@@ -61,6 +61,8 @@ declare global {
       notifications: QueuedNotification[];
       dms: DmChannel[] | null;
       mutes: QueuedMute[];
+      /** channels read to the end since the last drain, here or on another of the user's devices */
+      readChannels: number[];
       /** "Mark all as read" was chosen in the channel menu, which marked Sharkord's side already */
       markAllRead: boolean;
       /** the plugin's reconciled mute list, sent once */

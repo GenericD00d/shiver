@@ -226,6 +226,11 @@ async fn run(app: &AppHandle, command: &str, args: Value) -> Result<Value, Strin
 
             answer(commands::set_notify_level(app.state(), id, level).await)
         }
+        "mark_server_read" => {
+            let Id { id } = read(args)?;
+
+            answer(commands::mark_server_read(app.clone(), app.state(), id))
+        }
         "refresh_server_info" => {
             let Id { id } = read(args)?;
 
