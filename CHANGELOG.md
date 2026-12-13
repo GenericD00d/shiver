@@ -12,6 +12,9 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ### Fixed
 
+- Desktop: a notification from a server whose page is open in the background is marked read once
+  you read that channel somewhere else, such as on your phone. It used to stay unread in the bell
+  and keep the server's badge up.
 - Android: a server's notification goes away once its messages are read somewhere else, such as on
   the desktop or in a browser. It used to stay up as a ghost, and the next notification counted
   those messages again in its "and N more". This includes a notification posted by a push wake-up

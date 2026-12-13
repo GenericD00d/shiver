@@ -159,6 +159,9 @@ pub struct DrainResult {
     /// mutes toggled from the channel menu
     #[serde(default)]
     pub mutes: Vec<QueuedMute>,
+    /// channels read to the end since the last drain, here or on another of the user's devices
+    #[serde(default)]
+    pub read_channels: Vec<i64>,
     /// "Mark all as read" was chosen in the channel menu, which marked Sharkord's channels already
     #[serde(default)]
     pub mark_all_read: bool,
@@ -709,11 +712,12 @@ mod tests {
     #[test]
     fn the_channel_menus_requests_arrive_under_the_pages_names() {
         let result: DrainResult = serde_json::from_str(
-            r#"{ "mutes": [{ "channelId": 4, "muted": true }], "markAllRead": true }"#,
+            r#"{ "mutes": [{ "channelId": 4, "muted": true }], "markAllRead": true, "readChannels": [7] }"#,
         )
         .unwrap();
 
         assert!(result.mark_all_read);
+        assert_eq!(result.read_channels, vec![7]);
         assert_eq!(result.mutes[0].channel_id, 4);
         assert!(
             !serde_json::from_str::<DrainResult>("{}")
