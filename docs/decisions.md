@@ -130,6 +130,19 @@ page for four seconds: the server's host, and "Press Esc to exit". It's a separa
 after the page, so the page can't draw over it; it takes no commands and the origin comes in its
 URL. Not done: showing it again when the pointer reaches the top edge, as browsers do.
 
+## 2026-12-11: The end-to-end check runs inside the app
+
+**Why:** server pages are child webviews in one window, which WebDriver doesn't reach. A probe built
+in with the `e2e` feature evaluates in the page through the same `eval_with_callback` the drain uses,
+so it sees what a page sees. It never ships: releases don't build the feature.
+
+**Consequences:** CI runs it on Linux only, against Sharkord at the release the bridges match, served
+by Caddy with its own CA, which the runner trusts; desktop trusts the OS store for servers
+(2026-12-13). It signs in with a new account, which Sharkord makes on first sign-in, and needs an
+unlocked keyring for the session. It checks the selectors every signed-in page shows; those seen
+only in one state (reconnecting, reactions, file cards) and the fullscreen notice aren't covered
+yet.
+
 ## Open items
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
