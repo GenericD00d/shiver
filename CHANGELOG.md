@@ -3,6 +3,14 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Security
+
+- `serde_json` 1.0.157 (RUSTSEC-2026-0650: parsing a `Value` from untrusted input could overflow the
+  stack; RUSTSEC-2026-0649 and RUSTSEC-2026-0659). Shiver parses servers' answers with it. Lockfile
+  only.
+
 ## 0.2.10 (2026-12-04)
 
 ### Security
