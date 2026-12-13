@@ -61,6 +61,11 @@ CONTRACTS = [
         r"import \{[^}]*\bHash\b[^}]*\} from 'lucide-react'[\s\S]*<Hash className",
     ),
     (
+        "a pending attachment's remove button shows only on hover, in a `group ... w-48` card (touch styles)",
+        "apps/client/src/components/channel-view/text/preview-file.tsx",
+        r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*group-hover:opacity-100',
+    ),
+    (
         "the plugin store on `window.__SHARKORD_STORE__` (sharkordStore)",
         "apps/client/src/features/server/plugins/plugin-store.ts",
         r"window\.__SHARKORD_STORE__\s*=",

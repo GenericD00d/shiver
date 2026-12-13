@@ -27,6 +27,8 @@ const DRAWER_SCRIM = `${SERVER_VIEW} [class~="md:hidden"][class~="inset-0"][clas
 const CLOSE_AFTER_MS = 120;
 const MESSAGE_ACTIONS_CLASS = 'shiver-message-actions';
 const APPEAR_TIMEOUT_MS = 15_000;
+/** an attachment in the composer, not yet sent (Sharkord's `PreviewFile`) */
+const PENDING_ATTACHMENT = 'div[class~="group"][class~="w-48"]';
 
 /**
  * Page styles for touch:
@@ -34,7 +36,8 @@ const APPEAR_TIMEOUT_MS = 15_000;
  *   unselectable until then, so the first hold opens the toolbar instead of starting a selection;
  * - the composer's drag-to-resize divider is inert (a thumb brushing it pinned the height), and its
  *   height is capped at Sharkord's own 35vh; its scrollbar no longer covers the send button;
- * - the "Logging in automatically" text on the loading screen is hidden (the spinner stays).
+ * - the "Logging in automatically" text on the loading screen is hidden (the spinner stays);
+ * - a pending attachment's remove button is always shown: Sharkord shows it only on hover.
  */
 export function installTouchStyles() {
   const divider = '[role="separator"][aria-label="Resize chat input"], [role="separator"].cursor-row-resize';
@@ -49,6 +52,7 @@ ${divider} { pointer-events: none !important; cursor: default !important; }
 .compose-scroll-row { scrollbar-width: none; }
 .compose-scroll-row::-webkit-scrollbar { width: 0; height: 0; display: none; }
 div.flex.flex-col.justify-center.items-center.h-full.gap-2 > span.text-xl { display: none !important; }
+${PENDING_ATTACHMENT} > button[class~="opacity-0"][class~="group-hover:opacity-100"] { opacity: 1 !important; }
 `;
 
   // a height pinned by an earlier drag would be restored from storage

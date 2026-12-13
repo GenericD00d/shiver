@@ -12,6 +12,8 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
 ### Fixed
 
+- Android: an attachment added to a message can be removed before sending. Its remove button
+  showed only on mouse hover.
 - Android: picking a reaction from a held message's toolbar now closes the toolbar.
 - Desktop: a notification you'd already read no longer comes back unread when the same message
   arrives a second time while a server's page and Shiver's own connection hand over.
