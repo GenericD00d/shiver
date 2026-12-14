@@ -407,7 +407,7 @@ pub fn install_bridge(app: &AppHandle, page: PageContext<'_>) {
 
 /// Polled by `inbox::watch_mutes`: reads the page's mutes and queued outside links (a read on
 /// departure would be torn down by the navigation before it answered).
-const READ_SCRIPT: &str = "JSON.stringify({     muted: window.__SHIVER_MUTED__ ? window.__SHIVER_MUTED__() : null,     open: window.__SHIVER_OPEN__ ? window.__SHIVER_OPEN__() : null,     seen: window.__SHIVER_SEEN__ ? window.__SHIVER_SEEN__() : null,     dms: window.__SHIVER_DMS__ ? window.__SHIVER_DMS__() : null,     cleared: window.__SHIVER_CLEARED__ ? window.__SHIVER_CLEARED__() : null,     userDisconnected: window.__SHIVER_DISCONNECTED__ ? window.__SHIVER_DISCONNECTED__() : false,     signedIn: window.__SHIVER_SIGNED_IN__ ? window.__SHIVER_SIGNED_IN__() : false })";
+const READ_SCRIPT: &str = "JSON.stringify({     muted: window.__SHIVER_MUTED__ ? window.__SHIVER_MUTED__() : null,     open: window.__SHIVER_OPEN__ ? window.__SHIVER_OPEN__() : null,     seen: window.__SHIVER_SEEN__ ? window.__SHIVER_SEEN__() : null,     dms: window.__SHIVER_DMS__ ? window.__SHIVER_DMS__() : null,     cleared: window.__SHIVER_CLEARED__ ? window.__SHIVER_CLEARED__() : null,     userDisconnected: window.__SHIVER_DISCONNECTED__ ? window.__SHIVER_DISCONNECTED__() : false,     signedIn: window.__SHIVER_SIGNED_IN__ ? window.__SHIVER_SIGNED_IN__() : false,     plugin: window.__SHIVER_PLUGIN_STATE__ ? window.__SHIVER_PLUGIN_STATE__() : null })";
 
 #[derive(Default, Deserialize)]
 struct PageState {
@@ -434,6 +434,9 @@ struct PageState {
     /// signed in: past the connect form, with its own user known
     #[serde(default, rename = "signedIn", deserialize_with = "null_as_default")]
     signed_in: bool,
+    /// the companion plugin's version, `""` for none, or absent before the page has joined
+    #[serde(default)]
+    plugin: Option<String>,
 }
 
 fn null_as_default<'de, D: serde::Deserializer<'de>, T: Default + Deserialize<'de>>(
@@ -499,6 +502,11 @@ fn apply_page_state(app: &AppHandle, entry_id: &str, state: PageState) {
         .filter_map(|address| Url::parse(address).ok())
     {
         crate::ask_to_open(app, entry_id, server.as_deref().unwrap_or("A server"), &url);
+    }
+
+    // a claim about its own server only: at most, a page gets its own user offered push for it
+    if let Some(plugin) = reported_plugin(state.plugin.as_deref()) {
+        inbox::plugin_seen(app, entry_id, plugin);
     }
 
     if let Some(channels) = state.muted {
@@ -603,6 +611,18 @@ pub fn settings_script(settings: &Settings) -> String {
     )
 }
 
+/// The plugin a page reported: `Some(None)` for none, `Some(Some(version))`, or `None` when it said
+/// nothing yet or named a version too odd to keep.
+fn reported_plugin(reported: Option<&str>) -> Option<Option<String>> {
+    match reported? {
+        "" => Some(None),
+        version if sharkord_client::plausible_plugin_version(version) => {
+            Some(Some(version.to_string()))
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,6 +662,15 @@ mod tests {
                 "the script must not contain {forbidden}"
             );
         }
+    }
+
+    #[test]
+    fn a_pages_plugin_report_is_kept_only_when_plain() {
+        assert_eq!(reported_plugin(None), None);
+        assert_eq!(reported_plugin(Some("")), Some(None));
+        assert_eq!(reported_plugin(Some("0.3.2")), Some(Some("0.3.2".into())));
+        assert_eq!(reported_plugin(Some("<img src=x>")), None);
+        assert_eq!(reported_plugin(Some(&"9".repeat(33))), None);
     }
 
     #[test]

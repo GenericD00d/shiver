@@ -268,13 +268,17 @@ fn plugin_version(data: &Value, plugin_id: &str) -> Option<String> {
         .find(|plugin| plugin.get("pluginId").and_then(Value::as_str) == Some(plugin_id))?
         .get("version")?
         .as_str()
-        .filter(|version| {
-            version.len() <= 32
-                && version
-                    .chars()
-                    .all(|character| character.is_ascii_alphanumeric() || ".+-".contains(character))
-        })
+        .filter(|version| plausible_plugin_version(version))
         .map(str::to_string)
+}
+
+/// A plugin version short and plain enough to keep and show: a server or page names it.
+pub fn plausible_plugin_version(version: &str) -> bool {
+    !version.is_empty()
+        && version.len() <= 32
+        && version
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || ".+-".contains(character))
 }
 
 /// A millisecond time from json, accepting a double.

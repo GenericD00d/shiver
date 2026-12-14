@@ -26,6 +26,8 @@ export type SharkordState = {
   users?: SharkordUser[];
   roles?: SharkordRole[];
   ownUserId?: number;
+  /** the server's loaded plugins, set in the same step as `ownUserId` when the page joins */
+  plugins?: { pluginId: string; version?: string }[];
   selectedChannelId?: number;
   currentVoiceChannelId?: number | null;
 };
@@ -119,6 +121,18 @@ export function watchStore(onChange: (state: SharkordState) => void) {
 export type DmChannel = { channelId: number; name: string; iconUrl: string | null; lastMessageAt: number | null };
 
 /** The other participant of a DM channel, which the server names `DM - <userA>:<userB>`. */
+/**
+ * The companion plugin as this page sees it: its version, `''` when the server has none, or null
+ * before the page has joined, when Sharkord's empty list says nothing yet.
+ */
+export function shiverPluginState(state: SharkordState | undefined): string | null {
+  if (typeof state?.ownUserId !== 'number') return null;
+
+  const plugin = (state.plugins ?? []).find((candidate) => candidate.pluginId === SHIVER_PLUGIN_ID);
+
+  return plugin ? plugin.version || 'unknown' : '';
+}
+
 export function dmPartnerId(channel: SharkordChannel, ownUserId: number | undefined) {
   const match = channel.name.match(/^DM - (\d+):(\d+)$/);
 

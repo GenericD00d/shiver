@@ -10,6 +10,7 @@ import {
   notifyAllows,
   readDms,
   rowName,
+  shiverPluginState,
   type SharkordState
 } from './sharkord';
 
@@ -157,4 +158,15 @@ test('a DM title in full-width brackets reads too', () => {
 test('a title that puts the channel first (Turkish) reads too', () => {
   expect(notificationTarget('#general kanalında Ana B', state)).toEqual({ channelId: 10, channelName: 'general', author: 'Ana B', isDm: false });
   expect(notificationTarget('#gone kanalında Ana', state)).toEqual({ channelId: null, channelName: 'gone', author: 'Ana', isDm: false });
+});
+
+test('the Shiver plugin is reported only once the page has joined', () => {
+  // before the join Sharkord's list is empty, which says nothing yet
+  expect(shiverPluginState({ plugins: [] })).toBeNull();
+  expect(shiverPluginState(undefined)).toBeNull();
+  expect(shiverPluginState({ ownUserId: 1, plugins: [] })).toBe('');
+  expect(shiverPluginState({ ownUserId: 1, plugins: [{ pluginId: 'temp-share', version: '0.0.7' }] })).toBe('');
+  expect(shiverPluginState({ ownUserId: 1, plugins: [{ pluginId: 'shiver', version: '0.3.2' }] })).toBe('0.3.2');
+  // a plugin without a version still counts as there
+  expect(shiverPluginState({ ownUserId: 1, plugins: [{ pluginId: 'shiver' }] })).toBe('unknown');
 });

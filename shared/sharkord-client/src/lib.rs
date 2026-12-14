@@ -21,6 +21,7 @@ pub use crate::check::{check_server, CheckedSessions, ServerCheck};
 pub use crate::connection::{retry_delay, watch, Target, Watcher};
 pub use crate::error::{Error, Result};
 pub use crate::unread::{apply_delta, choose_floor, set_unread, settle_floor, unread_total};
+pub use crate::wire::plausible_plugin_version;
 
 mod check;
 mod connection;

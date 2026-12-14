@@ -3,6 +3,14 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Fixed
+
+- Android: a server without the companion plugin could still be chosen to wake the phone while it
+  was the one on screen, since only background connections checked. The page now reports the
+  plugin too, and a server can't be turned on until Shiver knows it has it.
+
 ## 0.2.13 (2026-12-14)
 
 ### Fixed

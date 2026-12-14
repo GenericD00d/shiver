@@ -409,6 +409,28 @@ impl sharkord::Watcher for Watch {
     }
 }
 
+/// Records the companion plugin's version for an entry, as its page or a background join saw it, and
+/// tells the notifications screen when that changed. A server without the plugin (or one whose
+/// plugin was removed) never posts to its endpoint, so it stops waking the phone, which drops its
+/// topic at the distributor.
+pub fn plugin_seen(app: &AppHandle, entry_id: &str, version: Option<String>) {
+    let mut changed = app.state::<Inbox>().with(|state| {
+        state.plugins.insert(entry_id.to_string(), version.clone()) != Some(version.clone())
+    });
+
+    if version.is_none() && wakes_phone(app, entry_id) {
+        if let Err(error) = crate::push::set_wanted(app, entry_id, false) {
+            eprintln!("[shiver] could not stop {entry_id} waking the phone: {error}");
+        }
+
+        changed = true;
+    }
+
+    if changed {
+        crate::webview::emit_home(app, crate::push::PUSH_EVENT, ());
+    }
+}
+
 fn wakes_phone(app: &AppHandle, entry_id: &str) -> bool {
     app.state::<Store>()
         .registry()
@@ -426,21 +448,11 @@ fn on_joined(app: &AppHandle, entry_id: &str, joined: &sharkord::Joined) {
         replace_mutes(app, entry_id, mutes);
     }
 
-    // a server without the plugin (removed since) never posts to its endpoint: drop it at the distributor
-    if joined.plugin_version.is_none() && wakes_phone(app, entry_id) {
-        if let Err(error) = crate::push::set_wanted(app, entry_id, false) {
-            eprintln!("[shiver] could not stop {entry_id} waking the phone: {error}");
-        }
-
-        crate::webview::emit_home(app, crate::push::PUSH_EVENT, ());
-    }
+    plugin_seen(app, entry_id, joined.plugin_version.clone());
 
     let floor = app.state::<Inbox>().with(|state| {
         state.problems.remove(entry_id);
         state.dms.insert(entry_id.to_string(), joined.dms.clone());
-        state
-            .plugins
-            .insert(entry_id.to_string(), joined.plugin_version.clone());
 
         let (floor, changed) = sharkord::choose_floor(joined, state.baselines.get(entry_id));
 
