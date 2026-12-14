@@ -126,6 +126,11 @@ SECURITY.md explains why each one matters.
   together. The plugin's version is its own, not the apps'.
 - **Changing what either app does**: add a line under `## Unreleased` in CHANGELOG.md. Version
   bumps are in RELEASING.md.
+- **Before it ships**, a change is tried in the running app, on each platform it touches, by the
+  maintainer or by you; see RELEASING.md,
+  [Before a release](RELEASING.md#before-a-release-tried-in-the-running-app). Test it yourself if
+  you're told it's tested but not how, or if you have any doubt. Say in the pull request who tested
+  it, what they did and where.
 - **docs/standards.md** changes only as its last section describes.
 
 ## Further reading
