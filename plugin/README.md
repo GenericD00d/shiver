@@ -121,7 +121,8 @@ self-hosted client depend on Google. This plugin does it the other way, with **U
 Installing the plugin is all a server admin has to do. Each user's phone needs a UnifiedPush
 distributor (ntfy is the usual one, self-hosted or not) and picks it under
 *Settings → Notifications while Shiver is closed*; Shiver registers one endpoint per server and hands it
-to this plugin, which stores it against that user.
+to this plugin, which stores it against that user. Only servers with this plugin can be chosen there: anywhere else the
+endpoint would be a topic at the distributor that nothing ever posts to.
 
 What it then does, on every message:
 

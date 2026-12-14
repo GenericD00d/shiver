@@ -12,6 +12,13 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
   woken while closed, went on notifying from its old list. It now takes the list each time it
   connects.
 
+### Changed
+
+- Android: only a server with the Shiver plugin can be chosen to wake the phone while Shiver is
+  closed. Without the plugin nothing ever sent a wake-up, but the distributor (ntfy) still kept a
+  topic for it. A server whose plugin is removed is turned off, and its topic dropped, the next time
+  Shiver connects to it.
+
 ## 0.2.12 (2026-12-13)
 
 ### Fixed

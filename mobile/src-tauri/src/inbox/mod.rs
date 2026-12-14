@@ -409,12 +409,30 @@ impl sharkord::Watcher for Watch {
     }
 }
 
+fn wakes_phone(app: &AppHandle, entry_id: &str) -> bool {
+    app.state::<Store>()
+        .registry()
+        .settings
+        .push_servers
+        .iter()
+        .any(|id| id == entry_id)
+}
+
 /// Takes the floor (the plugin's shared one wins; else the first join's counts), then the DMs,
 /// plugin version and read states.
 fn on_joined(app: &AppHandle, entry_id: &str, joined: &sharkord::Joined) {
     // the list all the user's devices follow; it may have changed elsewhere since this one last looked
     if let Some(mutes) = &joined.shared_mutes {
         replace_mutes(app, entry_id, mutes);
+    }
+
+    // a server without the plugin (removed since) never posts to its endpoint: drop it at the distributor
+    if joined.plugin_version.is_none() && wakes_phone(app, entry_id) {
+        if let Err(error) = crate::push::set_wanted(app, entry_id, false) {
+            eprintln!("[shiver] could not stop {entry_id} waking the phone: {error}");
+        }
+
+        crate::webview::emit_home(app, crate::push::PUSH_EVENT, ());
     }
 
     let floor = app.state::<Inbox>().with(|state| {

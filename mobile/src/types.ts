@@ -51,8 +51,8 @@ type PushServer = {
   id: string;
   name: string;
   wanted: boolean;
-  /** `off`, `waiting` for the distributor to answer, `ready`, or `failed` */
-  state: 'off' | 'waiting' | 'ready' | 'failed';
+  /** `off`, `waiting` for the distributor to answer, `ready`, `failed`, or `no-plugin` on the server */
+  state: 'off' | 'waiting' | 'ready' | 'failed' | 'no-plugin';
 };
 
 /** `SessionStates` in commands.rs: what Shiver's screens show about each server's session. */
