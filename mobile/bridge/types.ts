@@ -43,6 +43,7 @@ declare global {
     __SHIVER_DISCONNECTED__?: () => boolean;
     /** past the connect form, with its own user known */
     __SHIVER_SIGNED_IN__?: () => boolean;
+    __SHIVER_PLUGIN_STATE__?: () => string | null;
     /** asked by the activity on a back press; true when the page used it */
     __SHIVER_BACK__?: () => boolean;
     /** asked by the core: open the conversation with this user, chosen in Shiver's DM list over the page */

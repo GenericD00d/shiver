@@ -79,6 +79,11 @@ CONTRACTS = [
         r'className="group relative flex w-48[^"]*"[\s\S]*<Button[\s\S]*className="[^"]*opacity-0[^"]*(?:group-hover|reveal):opacity-100',
     ),
     (
+        "the plugin store's state carries the loaded `plugins` beside `ownUserId` (shiverPluginState)",
+        "apps/client/src/features/server/selectors.ts",
+        r"mapStateToPluginState[\s\S]*?\(\s*users,[\s\S]*?plugins,\s*ownUserId,[\s\S]*?=> \(\{[\s\S]*?plugins,\s*ownUserId,",
+    ),
+    (
         "the plugin store on `window.__SHARKORD_STORE__` (sharkordStore)",
         "apps/client/src/features/server/plugins/plugin-store.ts",
         r"window\.__SHARKORD_STORE__\s*=",

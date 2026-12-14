@@ -342,9 +342,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     - `refresh_info_soon`: re-read on an inbox join and `ServerChanged`; `shiver://servers` to
       Shiver's page, and the rail redrawn, if the name or logo changed.
     - `session_states`/`SessionStates`: signed out, password kept, problems, plugins.
-  - Push: `push_status`, `set_push_server` (refused for a server known to have no plugin),
-    `set_push_distributor`; `PushStatus`, `PushServer` (`state`, from `server_state`, includes
-    `no-plugin`); `lacks_plugin`.
+  - Push: `push_status`, `set_push_server` (refused unless the server is known to have the
+    plugin), `set_push_distributor`; `PushStatus`, `PushServer` (`state`, from `server_state`,
+    includes `no-plugin`, and `checking` before either its page or a join has said); `has_plugin`.
   - Feed: `unread_counts`, `mark_server_read`, `list_dms`.
   - `select_server`: waits for its join place, counting down on Shiver's page through
     `shiver://join-wait`. A newer choice made meanwhile wins. Without a DM user, it takes one the
@@ -384,8 +384,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     found them missing); `set_background` (the server on screen is watched by the core after
     `WATCH_GRACE` in the background); `restart`; `Watch` (each connection takes a join place first);
     `replace_mutes` (from the page on screen, and a join's `shared_mutes`); `mark_read` (the floor
-    raised to the counts now); `watch_mutes` (not in the background); `INBOX_EVENT`. A join without
-    the plugin turns that server's push off (`push::set_wanted`).
+    raised to the counts now); `watch_mutes` (not in the background); `INBOX_EVENT`; `plugin_seen`
+    (the plugin's version from a join or the page on screen; a server without it has its push
+    turned off, `push::set_wanted`).
   - `inbox/sessions.rs`: sessions and secret storage, on one writer thread, in order.
     - `restore` holds back the socket of the server about to open.
     - `session_for` renews a due session in the background, and an expired one first. A renewal is
@@ -474,7 +475,7 @@ Kotlin in each plugin's `android/src/main/java`.
 | `theme.ts` | `applyTheme` (`--shiver-*` vars on Shiver's own pages), `accentTextColor` |
 | `session.ts` | `installSessionShim`, `takeSeedFromLocation`, `AUTO_LOGIN*` (session kept off disk) |
 | `bridge/dom.ts` | `hasLucideIcon`, `ensureStyle`, `defineHook`, `onDomSettled` (hands callbacks what changed), `touched`, `isTopFrame`, `whenDocumentReady`, `installExternalLinks` |
-| `bridge/sharkord.ts` | Sharkord store types; test-id selectors (`SIDEBAR`, `CHANNEL_ITEM`, `DM_ITEM`…); `sharkordStore`, `watchStore`; pure store reads (`notificationTarget`/`NotificationTarget`: a notification's author and channel from its title, in any of the client's languages, the channel before or after the author; `notificationAuthor`: the author of one that names its channel, the desktop api's; `dmPartnerId`, `findDmChannelIdByUserName`, `readDms`/`DmChannel`, `fileUrl`; tested in `sharkord.test.ts`); `notificationFlags` (Sharkord's own notification switches for a level), `notifyAllows`, `rowName`, `dmRowName`, `isDmRowFor` (a DM row by its exact name), `channelOfRow`, `markAllChannelsRead`, `installMuteStyles` (a muted row's unread pill hidden, by Sharkord's own dimming), `pressEscape`, `closeDialog` (Sharkord's topmost open dialog, as Escape), `IMAGE_VIEWER`, `RECONNECTING_OVERLAY`, `SIDE_PANEL` and `OLD_SIDE_PANEL` (before Sharkord 0.0.34), `NARROW`, `SHIVER_PLUGIN_ID` |
+| `bridge/sharkord.ts` | Sharkord store types; test-id selectors (`SIDEBAR`, `CHANNEL_ITEM`, `DM_ITEM`…); `sharkordStore`, `watchStore`; pure store reads (`notificationTarget`/`NotificationTarget`: a notification's author and channel from its title, in any of the client's languages, the channel before or after the author; `notificationAuthor`: the author of one that names its channel, the desktop api's; `dmPartnerId`, `findDmChannelIdByUserName`, `readDms`/`DmChannel`, `fileUrl`, `shiverPluginState`; tested in `sharkord.test.ts`); `notificationFlags` (Sharkord's own notification switches for a level), `notifyAllows`, `rowName`, `dmRowName`, `isDmRowFor` (a DM row by its exact name), `channelOfRow`, `markAllChannelsRead`, `installMuteStyles` (a muted row's unread pill hidden, by Sharkord's own dimming), `pressEscape`, `closeDialog` (Sharkord's topmost open dialog, as Escape), `IMAGE_VIEWER`, `RECONNECTING_OVERLAY`, `SIDE_PANEL` and `OLD_SIDE_PANEL` (before Sharkord 0.0.34), `NARROW`, `SHIVER_PLUGIN_ID` |
 | `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `onRead`, a channel read to the end on any of the user's devices (`channels.onReadStateUpdate` with a count of 0); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
 | `bridge/mutes.ts` | Sharkord's own mute (0.0.27) as the face of Shiver's synced list: `watchSharkordMutes` (Storage reads and writes of `SHARKORD_MUTES_KEY`; a write diffed against what Sharkord last read or wrote names the channel toggled), `seedSharkordMutes` (Shiver's list, for Sharkord's next load), `readMutes`, `toggledBetween` |
 | `bridge/plugin.ts` | `callPlugin`, `waitForPlugin`, `syncMutesWithPlugin`, `pushMutesToPlugin`, `storeReadFloor` |
@@ -699,7 +700,7 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
 
 `__SHIVER__` (config), `__SHIVER_MUTED__`, `__SHIVER_OPEN__`, `__SHIVER_SEEN__`, `__SHIVER_DMS__`,
 `__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`,
-`__SHIVER_MOBILE_INSTALLED__`,
+`__SHIVER_PLUGIN_STATE__` (read with the mutes), `__SHIVER_MOBILE_INSTALLED__`,
 `__SHIVER_SESSION_SHIM__`, `__SHIVER_SET_THEME__` (with the shared `_SET_SOUND_VOLUME__` and
 `_SET_ATTACHMENT_CARDS__`: a settings change applied in place).
 

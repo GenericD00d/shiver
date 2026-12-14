@@ -20,7 +20,8 @@ const SERVER_STATE: Record<string, string> = {
   waiting: 'Waiting for the distributor to answer…',
   ready: 'Ready — this server can wake you',
   failed: 'The distributor refused. Open it, check it is set up, then turn this off and on again',
-  'no-plugin': 'Needs the Shiver plugin on this server'
+  'no-plugin': 'Needs the Shiver plugin on this server',
+  checking: 'Checking whether this server has the Shiver plugin…'
 };
 
 /**
@@ -143,7 +144,7 @@ export const BackgroundNotifications = () => {
               <input
                 type="checkbox"
                 checked={server.wanted && server.state !== 'no-plugin'}
-                disabled={server.state === 'no-plugin'}
+                disabled={server.state === 'no-plugin' || server.state === 'checking'}
                 onChange={(event) => void chooseServer(server.id, event.target.checked)}
               />
               <span>

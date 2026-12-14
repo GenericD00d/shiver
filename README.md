@@ -91,7 +91,7 @@ will serve you perfectly well.
 - **Edits in the text box** — editing a message opens it over the text box at the bottom, saved
   with Send
 - **Push notifications while Shiver is closed**, over UnifiedPush (ntfy or another distributor), per
-  server and off by default. Only a server with the companion plugin can be chosen
+  server and off by default. Only a server Shiver has seen the companion plugin on can be chosen
 
 **The companion plugin** ([`plugin/`](plugin/README.md), optional)
 

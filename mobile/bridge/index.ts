@@ -25,7 +25,8 @@ import {
   markAllChannelsRead,
   readDms,
   SERVER_VIEW,
-  sharkordStore
+  sharkordStore,
+  shiverPluginState
 } from '../../shared/web/bridge/sharkord';
 import { applyPageTheme } from '../../shared/web/bridge/theme';
 import { installSessionShim, takeSeedFromLocation } from '../../shared/web/session';
@@ -98,6 +99,8 @@ function install(shiver: ShiverConfig) {
   const cleared: string[] = [];
 
   defineHook('__SHIVER_CLEARED__', () => cleared.splice(0));
+  // whether this server has the companion plugin, which push needs: read with the mutes
+  defineHook('__SHIVER_PLUGIN_STATE__', () => shiverPluginState(sharkordStore()?.getState()));
 
   if (pushEndpoint || retiredPushEndpoints.length) {
     void waitForPlugin().then((present) => {
