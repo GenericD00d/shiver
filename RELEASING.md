@@ -5,6 +5,20 @@ Releases are built locally and deliberately, on one machine, because they need t
 choice and it has one consequence worth being honest about: **those keys are a single point of
 failure, and losing either is not recoverable.** Most of this file is about that.
 
+## Before a release: tried in the running app
+
+Every change going out is tried in the running app, on each platform it touches, before the release
+is built: the Android app on a phone or emulator, the desktop app on Windows or Linux. Passing tests
+and CI aren't enough. They missed a push setting that only went wrong on the server on screen, and
+that took a second release to fix.
+
+- The maintainer or the agent may do the testing, and the pull request says who did, what they did
+  and where.
+- An agent tests the change itself if the maintainer says it's tested but gives no detail, or if it
+  has any doubt.
+- Against a public server such as demo.sharkord.com, connect and read only: post nothing.
+- Release when several tested changes are ready, not for each fix, unless one can't wait.
+
 ## Versions
 
 Bump the version in **two** places:
