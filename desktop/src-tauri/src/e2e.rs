@@ -152,6 +152,45 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
         settle(&page, &open_channels, "\"found\"", 30).await,
     );
 
+    // Sharkord's own Mute Channel is Shiver's mute: the toggle reaches the core, which keeps the list
+    // that its notifications and badges leave out
+    let muted_now = || app.state::<Store>().registry().muted_for(&entry.id);
+    let mute = settle(
+        &page,
+        &channel_menu_click("Mute Channel"),
+        "\"clicked\"",
+        10,
+    )
+    .await;
+    let reached = wait_for(Duration::from_secs(15), || {
+        let muted = muted_now();
+        (!muted.is_empty()).then_some(muted)
+    })
+    .await;
+    report(
+        "Sharkord's Mute Channel reaches Shiver's mutes",
+        mute.and(
+            reached
+                .map(|_| ())
+                .ok_or_else(|| "the core never had it".to_string()),
+        ),
+    );
+    let unmute = settle(
+        &page,
+        &channel_menu_click("Unmute Channel"),
+        "\"clicked\"",
+        10,
+    )
+    .await;
+    let cleared = wait_for(Duration::from_secs(15), || {
+        muted_now().is_empty().then_some(())
+    })
+    .await;
+    report(
+        "Sharkord's Unmute Channel reaches Shiver's mutes",
+        unmute.and(cleared.ok_or_else(|| format!("still muted: {:?}", muted_now()))),
+    );
+
     report(
         "the bridge's config is gone once read",
         expect(&page, "window.__SHIVER__ === undefined", "true").await,
@@ -214,6 +253,20 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
     );
 
     Ok(passed)
+}
+
+/// A script for `settle`: opens the first channel's right-click menu and clicks the item `label`.
+fn channel_menu_click(label: &str) -> String {
+    [
+        "const item = document.querySelector(",
+        &serde_json::json!(ON_EVERY_PAGE[2].1).to_string(),
+        "); const r = item.getBoundingClientRect(); item.dispatchEvent(new MouseEvent('contextmenu',          { bubbles: true, clientX: r.x + 5, clientY: r.y + 5 })); setTimeout(() => { const m =          [...document.querySelectorAll('[role=\"menuitem\"]')].find((e) => e.textContent.trim() === ",
+        &serde_json::json!(label).to_string(),
+        "); if (!m) return done('no ' + ",
+        &serde_json::json!(label).to_string(),
+        "); m.click(); done('clicked'); }, 500);",
+    ]
+    .concat()
 }
 
 /// Evaluates `script` in the page and gives back its value as JSON, or `None` with no answer.

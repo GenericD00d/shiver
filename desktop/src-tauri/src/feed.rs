@@ -499,6 +499,13 @@ impl Feed {
         self.mark_read(|entry| entry.entry_id == entry_id && entry.channel_id == Some(channel_id))
     }
 
+    /// The muted channels' notifications, which stop counting toward the badge once muted.
+    pub fn mark_muted_read(&self, entry_id: &str, muted: &[i64]) -> bool {
+        self.mark_read(|entry| {
+            entry.entry_id == entry_id && entry.channel_id.is_some_and(|id| muted.contains(&id))
+        })
+    }
+
     pub fn mark_entry_read(&self, entry_id: &str) -> bool {
         self.mark_read(|entry| entry.entry_id == entry_id)
     }
@@ -647,6 +654,38 @@ mod tests {
             .push("a", "s", None, (raw(Some(1), "x", "y"), Route::Page), true)
             .is_none());
         assert!(feed.notifications().is_empty());
+    }
+
+    #[test]
+    fn muting_a_channel_takes_its_notifications_off_the_badge() {
+        let feed = Feed::default();
+
+        feed.push(
+            "a",
+            "s",
+            None,
+            (raw(Some(1), "x", "one"), Route::Page),
+            false,
+        );
+        feed.push(
+            "a",
+            "s",
+            None,
+            (raw(Some(2), "x", "two"), Route::Page),
+            false,
+        );
+        feed.push(
+            "b",
+            "s",
+            None,
+            (raw(Some(1), "x", "elsewhere"), Route::Page),
+            false,
+        );
+
+        assert!(feed.mark_muted_read("a", &[1, 9]));
+        assert_eq!(feed.unread_by_entry().get("a"), Some(&1));
+        assert_eq!(feed.unread_by_entry().get("b"), Some(&1));
+        assert!(!feed.mark_muted_read("a", &[1]));
     }
 
     #[test]
