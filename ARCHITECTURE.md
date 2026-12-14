@@ -158,7 +158,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
   loop.
 - **Types**:
   - `Joined`: the join payload (read states, user names and `user_avatars`, `own_role_ids`,
-    `plugin_version`…).
+    `plugin_version`…), and from the companion plugin's row, when there is one, `shared_floor` and
+    `shared_mutes`.
   - `Avatar` (`url`), and `DirectMessage` (with the partner's `avatar_url`).
   - `Event`: `Unread`, `UnreadSet`, `Posted`, and `ServerChanged` (`others.onServerSettingsUpdate`,
     so a name or logo may have changed).
@@ -262,7 +263,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
 - **`watch`**: the core's sockets to servers without an open page (`sharkord_client::watch`). A
   server that can't be reached for a session is retried with backoff; one that signed out parks.
   `sync`, `restart`, `forget`, `Missed`, `ReadStates`, `Plugins`, `Reported`, `Watcher`,
-  `channel_read` (also lowers the stored floor), `mutes_changed`, `mark_read`, `publish_floor`.
+  `channel_read` (also lowers the stored floor), `mutes_changed`, `mark_read`, `publish_floor`. A
+  join's `shared_mutes` replace the entry's, and reach its page with `push_muted`'s `from_plugin`
+  set, so the page doesn't write them back.
 - **`feed`**: `Feed`, the notifications and DMs.
   - `push` returns what it added. One message seen by both `Route`s, page and socket, is one entry.
   - `push_update`; `set_dms` (keeps the latest time a conversation has had, and a page's is never
@@ -338,7 +341,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     - `refresh_info_soon`: re-read on an inbox join and `ServerChanged`; `shiver://servers` to
       Shiver's page, and the rail redrawn, if the name or logo changed.
     - `session_states`/`SessionStates`: signed out, password kept, problems, plugins.
-  - Push: `push_status`, `set_push_server`, `set_push_distributor`; `PushStatus`, `PushServer`.
+  - Push: `push_status`, `set_push_server` (refused for a server known to have no plugin),
+    `set_push_distributor`; `PushStatus`, `PushServer` (`state`, from `server_state`, includes
+    `no-plugin`); `lacks_plugin`.
   - Feed: `unread_counts`, `mark_server_read`, `list_dms`.
   - `select_server`: waits for its join place, counting down on Shiver's page through
     `shiver://join-wait`. A newer choice made meanwhile wins. Without a DM user, it takes one the
@@ -377,8 +382,9 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     server left goes unwatched for `WATCH_GRACE`, one timer for all; tasks started under the lock that
     found them missing); `set_background` (the server on screen is watched by the core after
     `WATCH_GRACE` in the background); `restart`; `Watch` (each connection takes a join place first);
-    `replace_mutes`; `mark_read` (the floor raised to the counts now); `watch_mutes` (not in the
-    background); `INBOX_EVENT`.
+    `replace_mutes` (from the page on screen, and a join's `shared_mutes`); `mark_read` (the floor
+    raised to the counts now); `watch_mutes` (not in the background); `INBOX_EVENT`. A join without
+    the plugin turns that server's push off (`push::set_wanted`).
   - `inbox/sessions.rs`: sessions and secret storage, on one writer thread, in order.
     - `restore` holds back the socket of the server about to open.
     - `session_for` renews a due session in the background, and an expired one first. A renewal is
@@ -643,7 +649,11 @@ Kotlin in each plugin's `android/src/main/java`.
   socket's join. `set_dms` on desktop and `collect_dms` on Android keep the latest time any source
   gave.
 - **On Android while Shiver is closed**, UnifiedPush (`push`) wakes the phone for a server whose
-  companion plugin has its endpoint.
+  companion plugin has its endpoint. Only a server with the plugin can be chosen.
+- **Mutes** are Sharkord's own (`bridge/mutes.ts` watches its toggles), kept by the core per entry
+  and in the companion plugin for all the user's devices. A page reconciles with the plugin as it
+  loads (`syncMutesWithPlugin`), and the core takes the plugin's list on every join
+  (`shared_mutes`). Notifications, sounds and unread badges all leave muted channels out.
 
 ### Sessions: renewal and recovery
 
@@ -707,8 +717,9 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
     `keyUp: true`).
 - `openNotification` passes a click back to the client's own handling, waiting for a client that is
   still starting.
-- The top bar's server-list and desktop-settings buttons are hidden, since the rail always shows and
-  has its own settings.
+- Its server-list toggle and desktop-settings entry are hidden, since the rail always shows and has
+  its own settings: the top bar's buttons on Sharkord 0.0.33, items in the server and settings menus
+  on 0.0.34.
 
 ### Deep links
 
@@ -722,6 +733,8 @@ Shiver takes the scheme over from Sharkord's own desktop app.
 - **Actions** (`onLoad` in `plugin/server/index.js`): `getOptions`, `setStatus`, `getStatuses`,
   `getOwnStatus`, `getMutedChannels`, `setMutedChannels`, `setReadFloor`, `setPushEndpoint`,
   `clearPushEndpoint`.
+- **The row**: the core reads the user's row (`plugins.getUserData`) as it joins, for `readFloor`
+  and `mutedChannels`, so those two field names are part of the contract.
 - **The announcement**: the client half sets `__SHIVER_PLUGIN__` (`{version}`) in every page.
   `shared/web/bridge/plugin.ts` waits for it (`waitForPlugin`) and calls the actions through it
   (`callPlugin`).

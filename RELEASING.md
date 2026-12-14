@@ -220,6 +220,14 @@ one machine. If that changes:
 
 Before publishing, check each file against what users already have.
 
+**Every file: the signed checksums.** `SHA256SUMS.txt` is signed with the same key as the desktop
+updates, and the server manager refuses the companion plugin without that signature:
+
+```bash
+minisign -Vm SHA256SUMS.txt -P RWQQW6FJ8JoiH9OCzoylrzR48Teh+rcwG584ewgR/vhCwlb80ViRxFAB
+sha256sum -c SHA256SUMS.txt
+```
+
 **Desktop: the update signature.** A `.sig` is a minisign signature wrapped in base64, and the key
 is the one in `tauri.conf.json`:
 
