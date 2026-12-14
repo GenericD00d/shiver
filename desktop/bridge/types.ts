@@ -93,7 +93,7 @@ declare global {
       /** what the page threw since the last drain, for Shiver's log (`page-errors.ts`) */
       pageErrors: string[];
     } | null;
-    __SHIVER_SET_MUTED__?: (muted: number[]) => void;
+    __SHIVER_SET_MUTED__?: (muted: number[], fromPlugin?: boolean) => void;
     /** shows one conversation beside Shiver's DM list, or (null) goes back to the channels */
     __SHIVER_CONVERSATION__?: (name: string | null) => void;
     /** a channel, or (a clicked notification) where in it a desktop-api client should lead */

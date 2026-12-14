@@ -324,6 +324,10 @@ fn on_joined(app: &AppHandle, entry_id: &str, joined: &sharkord::Joined) {
     crate::commands::refresh_info_soon(app, entry_id);
     publish_dms(app, entry_id, joined);
 
+    if let Some(mutes) = &joined.shared_mutes {
+        adopt_mutes(app, entry_id, mutes);
+    }
+
     // counted only on the first join of the run; a reconnect re-reads messages already in the feed
     if !app.state::<ReadStates>().knows(entry_id) {
         count_missed(app, entry_id, joined);
@@ -452,6 +456,26 @@ fn lower_floor<R: Runtime>(
 pub fn mutes_changed<R: Runtime>(app: &AppHandle<R>, entry_id: &str) {
     if recount(app, entry_id) {
         drain::notify_feed_changed(app);
+    }
+}
+
+/// The plugin's mutes replace this entry's: they are the list all the user's devices follow, and may
+/// have changed on another device since this one's page last read them.
+fn adopt_mutes(app: &AppHandle, entry_id: &str, mutes: &[i64]) {
+    let next = shiver_core::model::normalized_mutes(mutes.iter().copied());
+    let changed = app.state::<Store>().update(|registry| {
+        let changed = registry.muted_for(entry_id) != next;
+
+        if changed {
+            registry.set_muted_for(entry_id, next.clone());
+        }
+
+        Ok(changed)
+    });
+
+    if changed.unwrap_or(false) {
+        webviews::push_muted(app, entry_id, &next, true);
+        mutes_changed(app, entry_id);
     }
 }
 

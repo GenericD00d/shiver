@@ -412,6 +412,11 @@ impl sharkord::Watcher for Watch {
 /// Takes the floor (the plugin's shared one wins; else the first join's counts), then the DMs,
 /// plugin version and read states.
 fn on_joined(app: &AppHandle, entry_id: &str, joined: &sharkord::Joined) {
+    // the list all the user's devices follow; it may have changed elsewhere since this one last looked
+    if let Some(mutes) = &joined.shared_mutes {
+        replace_mutes(app, entry_id, mutes);
+    }
+
     let floor = app.state::<Inbox>().with(|state| {
         state.problems.remove(entry_id);
         state.dms.insert(entry_id.to_string(), joined.dms.clone());

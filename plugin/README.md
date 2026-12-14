@@ -106,7 +106,8 @@ another account. The other writes share a limit of 30 a minute per user, and the
 The first time a device meets the plugin, Shiver unions that device's mute list with the server's —
 a mute made before the plugin was installed and a mute made on another device are both deliberate.
 After that first reconcile the server's copy is the source of truth, and every later change is
-pushed to it.
+pushed to it. Shiver's core also reads it each time it connects to the server, so a mute made on
+another device reaches that device's notifications without waiting for the page to load.
 
 If the plugin is not installed, Shiver detects that (`window.__SHIVER_PLUGIN__` is absent), keeps using
 its local list, and nothing else changes.

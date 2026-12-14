@@ -78,6 +78,8 @@ pub struct Joined {
     pub dms: Vec<DirectMessage>,
     /// the unread floor this user stored through the companion plugin, shared across devices
     pub shared_floor: Option<HashMap<i64, u32>>,
+    /// the channels this user muted, as the companion plugin holds them for all their devices
+    pub shared_mutes: Option<Vec<i64>>,
     /// the companion plugin's version, from `pluginsMetadata` (the only place a member can see it)
     pub plugin_version: Option<String>,
 }
