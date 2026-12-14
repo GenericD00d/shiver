@@ -10,7 +10,6 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 - Desktop: muting a channel takes it off the server's badge at once. Its unread messages already
   left, but notifications it had raised before the mute kept counting until they were read. A list
   a page takes from the plugin as it loads now recounts the badge too.
-
 - A channel muted on one device no longer notifies on your others. Each device took the companion
   plugin's mute list only when that server's page loaded, so its background connection, and a phone
   woken while closed, went on notifying from its old list. It now takes the list each time it
