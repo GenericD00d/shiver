@@ -647,6 +647,10 @@ fn apply_mutes(app: &AppHandle, entry_id: &str, result: &DrainResult) -> bool {
 
     if !result.mutes.is_empty() {
         webviews::push_muted(app, entry_id, &next, false);
+    }
+
+    // a list the page took from the plugin changes the badge as much as a toggle does
+    if !result.mutes.is_empty() || next != before {
         crate::watch::mutes_changed(app, entry_id);
     }
 

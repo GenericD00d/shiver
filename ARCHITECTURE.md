@@ -263,9 +263,10 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
 - **`watch`**: the core's sockets to servers without an open page (`sharkord_client::watch`). A
   server that can't be reached for a session is retried with backoff; one that signed out parks.
   `sync`, `restart`, `forget`, `Missed`, `ReadStates`, `Plugins`, `Reported`, `Watcher`,
-  `channel_read` (also lowers the stored floor), `mutes_changed`, `mark_read`, `publish_floor`. A
-  join's `shared_mutes` replace the entry's, and reach its page with `push_muted`'s `from_plugin`
-  set, so the page doesn't write them back.
+  `channel_read` (also lowers the stored floor), `mutes_changed` (recounts, and marks the muted
+  channels' notifications read), `mark_read`, `publish_floor`. A join's `shared_mutes` replace the
+  entry's, and reach its page with `push_muted`'s `from_plugin` set, so the page doesn't write them
+  back.
 - **`feed`**: `Feed`, the notifications and DMs.
   - `push` returns what it added. One message seen by both `Route`s, page and socket, is one entry.
   - `push_update`; `set_dms` (keeps the latest time a conversation has had, and a page's is never

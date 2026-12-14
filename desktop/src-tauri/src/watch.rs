@@ -452,9 +452,13 @@ fn lower_floor<R: Runtime>(
         .is_ok()
 }
 
-/// An entry's mutes changed: a newly muted channel no longer counts toward its badge.
+/// An entry's mutes changed: a newly muted channel no longer counts toward its badge, neither its
+/// unread messages nor the notifications it already raised.
 pub fn mutes_changed<R: Runtime>(app: &AppHandle<R>, entry_id: &str) {
-    if recount(app, entry_id) {
+    let muted = app.state::<Store>().registry().muted_for(entry_id);
+    let read = app.state::<Feed>().mark_muted_read(entry_id, &muted);
+
+    if recount(app, entry_id) || read {
         drain::notify_feed_changed(app);
     }
 }
