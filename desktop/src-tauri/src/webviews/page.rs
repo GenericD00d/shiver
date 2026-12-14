@@ -113,13 +113,15 @@ pub fn mark_all_read(app: &AppHandle, entry_id: &str) {
 }
 
 /// Tells one page its mute list changed.
-pub fn push_muted(app: &AppHandle, entry_id: &str, muted: &[i64]) {
+/// `from_plugin`: the list came from the companion plugin, so the page need not write it back.
+pub fn push_muted(app: &AppHandle, entry_id: &str, muted: &[i64], from_plugin: bool) {
     eval_in(
         app,
         &webview_label(entry_id),
         &format!(
-            "window.__SHIVER_SET_MUTED__ && window.__SHIVER_SET_MUTED__({})",
-            json!(muted)
+            "window.__SHIVER_SET_MUTED__ && window.__SHIVER_SET_MUTED__({}, {})",
+            json!(muted),
+            json!(from_plugin)
         ),
     );
 }

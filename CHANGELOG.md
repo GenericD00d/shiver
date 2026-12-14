@@ -3,6 +3,15 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Fixed
+
+- A channel muted on one device no longer notifies on your others. Each device took the companion
+  plugin's mute list only when that server's page loaded, so its background connection, and a phone
+  woken while closed, went on notifying from its old list. It now takes the list each time it
+  connects.
+
 ## 0.2.12 (2026-12-13)
 
 ### Fixed

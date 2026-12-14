@@ -153,6 +153,20 @@ meets both. The bridges match each version's markup side by side (`SIDE_PANEL` a
 `scripts/check-sharkord.py` pins 0.0.34 while listing the classes kept for 0.0.33
 (`FORMER_CLASSES`). Drop those with the code once servers have moved on.
 
+## 2026-12-14: Mutes from the plugin are taken on every connection, not pushed live
+
+A user had notifications from a channel they had muted. Each device took the plugin's mute list only
+when that server's page loaded. So a mute made on another device did not reach this device's
+background connection, or a phone woken while closed, until the page next loaded.
+
+The core already reads the plugin's row when it joins, for the shared unread floor. It now takes the
+mutes from that same row, and the page is handed them without writing them back.
+
+The plugin could push each change to the user's other connections (`ctx.push.toUser`), but that
+touches the plugin, its relay, both bridges and the core. A phone reconnects whenever it is woken,
+so the join covers it. The gap left is a desktop that stays connected while a mute is made
+elsewhere. Live updates are worth adding if that comes up.
+
 ## Open items
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not

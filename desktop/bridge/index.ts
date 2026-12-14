@@ -106,10 +106,11 @@ function install(shiver: ShiverConfig) {
   watchSharkordMutes((channelId, isMuted) => muteQueue.push({ channelId, muted: isMuted }));
   seedSharkordMutes(muted);
 
-  defineHook('__SHIVER_SET_MUTED__', (next) => {
+  defineHook('__SHIVER_SET_MUTED__', (next, fromPlugin) => {
     muted = new Set(next);
     seedSharkordMutes(muted);
-    pushMutesToPlugin([...muted]);
+    // the plugin's own list, read as the core connected: writing it back could undo a newer change
+    if (fromPlugin !== true) pushMutesToPlugin([...muted]);
   });
 
   defineHook('__SHIVER_SET_VOICE_LOCK__', setVoiceLocked);

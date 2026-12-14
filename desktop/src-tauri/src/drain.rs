@@ -646,7 +646,7 @@ fn apply_mutes(app: &AppHandle, entry_id: &str, result: &DrainResult) -> bool {
     };
 
     if !result.mutes.is_empty() {
-        webviews::push_muted(app, entry_id, &next);
+        webviews::push_muted(app, entry_id, &next, false);
         crate::watch::mutes_changed(app, entry_id);
     }
 

@@ -11,9 +11,9 @@ use tokio_tungstenite::{tungstenite::Message, MaybeTlsStream, WebSocketStream};
 use crate::{
     wire::{
         join_dms, params_frame, parse_delta, parse_dms, parse_join, parse_message, parse_reply,
-        parse_shared_floor, request_frame, ws_url, Reply, DMS_ID, HANDSHAKE_ID, JOIN_ID,
-        MESSAGE_ID, PLUGIN_DATA_ID, READ_STATE_ID, READ_STATE_UPDATE_ID, SERVER_SETTINGS_ID,
-        SHIVER_PLUGIN_ID, SUBSCRIPTIONS,
+        parse_shared_floor, parse_shared_mutes, request_frame, ws_url, Reply, DMS_ID, HANDSHAKE_ID,
+        JOIN_ID, MESSAGE_ID, PLUGIN_DATA_ID, READ_STATE_ID, READ_STATE_UPDATE_ID,
+        SERVER_SETTINGS_ID, SHIVER_PLUGIN_ID, SUBSCRIPTIONS,
     },
     Error, Event, Joined, Result,
 };
@@ -234,9 +234,12 @@ pub(crate) async fn join(socket: &mut Socket, origin: &str, token: &str) -> Resu
         let input = serde_json::json!({ "pluginId": SHIVER_PLUGIN_ID });
 
         match call(socket, PLUGIN_DATA_ID, "plugins.getUserData", Some(input)).await {
-            Ok(stored) => joined.shared_floor = parse_shared_floor(&stored),
+            Ok(stored) => {
+                joined.shared_floor = parse_shared_floor(&stored);
+                joined.shared_mutes = parse_shared_mutes(&stored);
+            }
             Err(error) => {
-                log::warn!("could not read {origin}'s shared unread floor: {error}")
+                log::warn!("could not read {origin}'s plugin data: {error}")
             }
         }
     }

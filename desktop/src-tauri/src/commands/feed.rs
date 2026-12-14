@@ -86,7 +86,7 @@ pub async fn set_channel_muted(
         Ok(registry.set_muted_for(&entry_id, channels))
     })?;
 
-    webviews::push_muted(&app, &entry_id, &remaining);
+    webviews::push_muted(&app, &entry_id, &remaining, false);
     crate::watch::mutes_changed(&app, &entry_id);
 
     Ok(())

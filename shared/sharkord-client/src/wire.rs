@@ -335,6 +335,19 @@ pub(crate) fn parse_shared_floor(stored: &Value) -> Option<HashMap<i64, u32>> {
     stored.get("readFloor").and_then(channel_counts)
 }
 
+/// The muted channels from the plugin's row, if it holds a list: the one every device follows.
+pub(crate) fn parse_shared_mutes(stored: &Value) -> Option<Vec<i64>> {
+    Some(
+        stored
+            .get("mutedChannels")?
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_i64)
+            .filter(|id| *id > 0)
+            .collect(),
+    )
+}
+
 pub(crate) fn parse_message(data: &Value) -> Option<Event> {
     let content = data.get("content").and_then(Value::as_str).unwrap_or("");
     let mentions = mentioned(content);
@@ -646,5 +659,25 @@ mod tests {
         assert_eq!(floor, HashMap::from([(12, 3), (4, 12), (5, u32::MAX)]));
         assert!(parse_shared_floor(&serde_json::json!({ "mutedChannels": [1] })).is_none());
         assert!(parse_shared_floor(&serde_json::json!({ "readFloor": 7 })).is_none());
+    }
+
+    #[test]
+    fn shared_mutes_are_read_only_from_a_list() {
+        let mutes =
+            parse_shared_mutes(&serde_json::json!({ "mutedChannels": [17, 4, 0, -2, "9", 4.5] }));
+
+        assert_eq!(mutes, Some(vec![17, 4]));
+        assert_eq!(
+            parse_shared_mutes(&serde_json::json!({ "mutedChannels": [] })),
+            Some(vec![])
+        );
+        assert_eq!(
+            parse_shared_mutes(&serde_json::json!({ "readFloor": {} })),
+            None
+        );
+        assert_eq!(
+            parse_shared_mutes(&serde_json::json!({ "mutedChannels": 4 })),
+            None
+        );
     }
 }
