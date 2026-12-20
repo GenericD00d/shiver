@@ -3,6 +3,6 @@
   "name": "Shiver",
   "author": "Shiver",
   "description": "Per-user Shiver settings kept on this server so they follow you to every device (muted channels, custom statuses, and UnifiedPush endpoints for waking a phone while Shiver is closed), and usernames in their role colour for everyone on the server.",
-  "version": "0.3.2",
-  "sdkVersion": 2
+  "version": "0.4.0",
+  "sdkVersion": 3
 }

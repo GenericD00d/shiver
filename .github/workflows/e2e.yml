@@ -15,9 +15,9 @@ permissions:
   contents: read
 
 env:
-  SHARKORD_VERSION: 0.0.34
+  SHARKORD_VERSION: 0.0.35
   # sharkord-linux-x64 in that release's release.json
-  SHARKORD_SHA256: 87ae59bf1e9bca56eb5f593c4b2ecc622f8b23ed1d24a60ca5a9bbd7ba0b864a
+  SHARKORD_SHA256: 54682085034cf36d697cd879a83c29951cfbd0252ecb5e0ca948b0805c9da1a2
 
 jobs:
   desktop:
