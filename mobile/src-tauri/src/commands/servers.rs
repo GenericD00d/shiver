@@ -69,13 +69,14 @@ pub async fn add_server(
     password: Option<Password>,
     account_label: Option<String>,
     remember_password: Option<bool>,
-) -> Result<ServerEntry> {
+) -> Result<login::Added<ServerEntry>> {
     let origin = normalize_origin(&origin)?;
     let info = probe::fetch_info(&origin).await?;
     let identity = identity
         .map(|identity| identity.trim().to_string())
         .filter(|identity| !identity.is_empty());
     let password = password.filter(|password| !password.is_empty());
+    let mut recovery_code = None;
 
     let session = match (&identity, &password) {
         (Some(identity), Some(password)) => Some(
@@ -84,7 +85,13 @@ pub async fn add_server(
                 .take(&origin, identity, password)
             {
                 Some(token) => token,
-                None => Zeroizing::new(login::sign_in(&origin, identity, password).await?),
+                None => {
+                    let signed_in = login::sign_in(&origin, identity, password).await?;
+
+                    recovery_code = signed_in.recovery_code;
+
+                    Zeroizing::new(signed_in.token)
+                }
             },
         ),
         _ => None,
@@ -134,7 +141,10 @@ pub async fn add_server(
         }
     }
 
-    Ok(entry)
+    Ok(login::Added {
+        entry,
+        recovery_code,
+    })
 }
 
 /// Takes back the stored password (the session stays until it expires).
@@ -285,6 +295,7 @@ pub async fn log_out_server(app: AppHandle, store: State<'_, Store>, id: String)
 }
 
 /// Signs an existing server in (after an expired session with no password, or a changed one).
+/// Answers a new account's recovery code ([`login::SignedIn`]).
 #[tauri::command]
 pub async fn sign_in_server(
     app: AppHandle,
@@ -293,10 +304,14 @@ pub async fn sign_in_server(
     identity: String,
     password: Password,
     remember_password: Option<bool>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     let origin = entry_of(&store, &id)?.origin;
     let identity = identity.trim().to_string();
-    let session = Zeroizing::new(login::sign_in(&origin, &identity, &password).await?);
+    let login::SignedIn {
+        token,
+        recovery_code,
+    } = login::sign_in(&origin, &identity, &password).await?;
+    let session = Zeroizing::new(token);
 
     store.update(|registry| {
         let server = registry.server_mut(&id).ok_or(Core::UnknownServer)?;
@@ -316,7 +331,7 @@ pub async fn sign_in_server(
         inbox::forget_password(&app, &id);
     }
 
-    Ok(())
+    Ok(recovery_code)
 }
 
 /// Raises (or restores) the message size limit, and reconnects with it.

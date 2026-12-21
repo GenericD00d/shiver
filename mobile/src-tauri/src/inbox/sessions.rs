@@ -456,7 +456,7 @@ pub(super) async fn renew(app: &AppHandle, entry_id: &str) -> Option<String> {
         };
 
     match shiver_core::login::sign_in(&origin, &identity, &password).await {
-        Ok(session) => keep_renewed(app, entry_id, &session).then_some(session),
+        Ok(signed_in) => keep_renewed(app, entry_id, &signed_in.token).then_some(signed_in.token),
         Err(error @ shiver_core::Error::Refused(_)) => {
             eprintln!("[shiver] {origin} refused Shiver's stored password: {error}");
             forget_password(app, entry_id);

@@ -12,6 +12,7 @@ import { useSessions } from './sessions';
 import { AddServerForm } from '../../shared/web/components/AddServerForm';
 import { Menu } from '../../shared/web/components/Menu';
 import { Rail } from '../../shared/web/components/Rail';
+import { useRecoveryCode } from '../../shared/web/components/RecoveryCode';
 import { RenameFolderForm } from '../../shared/web/components/RenameFolderForm';
 import { UpdateNotice } from '../../shared/web/components/UpdateNotice';
 import { applyTheme } from '../../shared/web/theme';
@@ -101,6 +102,7 @@ const lastUsed = (registry: Registry) => {
 export const App = () => {
   const [registry, setRegistry] = useState<Registry>(EMPTY);
   const [screen, setScreen] = useState<Screen>('boot');
+  const { showCode, recoveryCode } = useRecoveryCode();
   /** the address a `sharkord://` link offered, filled into the add screen */
   const [linkedOrigin, setLinkedOrigin] = useState<string | null>(null);
   /** the server or folder a screen is about: one to sign in to, or to rename */
@@ -347,6 +349,8 @@ export const App = () => {
   // screen, the system's own
   useEffect(() => {
     window.__SHIVER_BACK__ = () => {
+      // shown this once, so only its own button puts it away
+      if (recoveryCode) return true;
       if (screen === 'boot') return false;
 
       void resume();
@@ -357,7 +361,7 @@ export const App = () => {
     return () => {
       delete window.__SHIVER_BACK__;
     };
-  }, [screen, resume]);
+  }, [screen, resume, recoveryCode]);
 
   // a server that must wait for another join counts down on the connecting screen
   useCoreEvent<{ entryId: string; seconds: number }>(EVENTS.joinWait, ({ entryId, seconds }) =>
@@ -571,10 +575,17 @@ export const App = () => {
                         the rail.
                       </>
                     }
-                    check={api.checkServer}
+                    check={async (...asked) => {
+                      const found = await api.checkServer(...asked);
+
+                      await showCode(found.recoveryCode);
+
+                      return found;
+                    }}
                     add={async ({ origin, identity, password, accountLabel }) => {
                       const entry = await api.addServer(origin, identity, password, accountLabel, !!password);
 
+                      await showCode(entry.recoveryCode);
                       setLinkedOrigin(null);
                       await handleAdded(entry.id);
                     }}
@@ -598,6 +609,7 @@ export const App = () => {
                 <ServerSignIn
                   server={signingInServer}
                   remembered={sessions.remembered.includes(signingInServer.id)}
+                  showCode={showCode}
                   onDone={() => {
                     readSessions();
                     setScreen('settings');
@@ -610,6 +622,7 @@ export const App = () => {
         )}
       </div>
 
+      {recoveryCode}
       {menu ? <Menu entries={menu.entries} at={menu.at} onChoose={chooseFromMenu} onClose={() => setMenu(null)} /> : null}
     </div>
   );

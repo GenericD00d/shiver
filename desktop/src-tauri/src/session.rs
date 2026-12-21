@@ -221,7 +221,8 @@ async fn renew(app: &AppHandle, entry: &ServerEntry) -> Result<String, NoSession
     };
 
     match shiver_core::login::sign_in(&entry.origin, identity, &password).await {
-        Ok(token) => {
+        Ok(signed_in) => {
+            let token = signed_in.token;
             let _held = CREDENTIALS.lock().await;
 
             if !still_signed_in(app, &entry.id) {

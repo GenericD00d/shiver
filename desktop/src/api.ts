@@ -9,6 +9,7 @@ import type {
   NotificationTarget,
   NotifyLevel,
   Registry,
+  NewAccount,
   ServerCheck,
   ServerEntry,
   Settings,
@@ -41,7 +42,7 @@ export const api = {
     accountLabel: string | undefined,
     rememberPassword: boolean
   ) =>
-    invoke<ServerEntry>('add_server', {
+    invoke<ServerEntry & NewAccount>('add_server', {
       origin,
       identity: identity || null,
       password: password || null,
@@ -49,8 +50,9 @@ export const api = {
       rememberPassword
     }),
 
+  /** answers a new account's recovery code */
   signInServer: (id: string, identity: string, password: string, rememberPassword = false) =>
-    invoke<void>('sign_in_server', { id, identity, password, rememberPassword }),
+    invoke<string | null>('sign_in_server', { id, identity, password, rememberPassword }),
 
   /** drops the session and the password, and leaves the server asking who you are */
   logOutServer: (id: string) => invoke<void>('log_out_server', { id }),

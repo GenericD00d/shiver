@@ -63,7 +63,8 @@ async fn run(app: &AppHandle, origin: String) -> Result<bool, String> {
         None,
     )
     .await
-    .map_err(|error| format!("add {origin}: {error:?}"))?;
+    .map_err(|error| format!("add {origin}: {error:?}"))?
+    .entry;
 
     commands::select_server(app.clone(), app.state::<Store>(), entry.id.clone())
         .await

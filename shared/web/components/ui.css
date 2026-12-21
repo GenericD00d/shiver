@@ -205,6 +205,26 @@ button:disabled {
   overflow-y: auto;
 }
 
+/* over whatever is on screen, the rail included: it has to be answered first */
+.modal-backdrop.over-all {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.recovery-code {
+  display: block;
+  margin-bottom: 20px;
+  padding: 12px;
+  border: 1px solid var(--shiver-border);
+  border-radius: 8px;
+  background: var(--shiver-surface);
+  font-size: 15px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .card {
   width: 100%;
   max-width: 420px;

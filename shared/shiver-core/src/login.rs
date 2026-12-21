@@ -12,6 +12,27 @@ use crate::{
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Sharkord's codes are 34 characters; anything much longer is not one.
+const RECOVERY_CODE_LIMIT: usize = 64;
+
+/// What signing in gave. No `Debug`: both are secrets.
+pub struct SignedIn {
+    pub token: String,
+    /// Only when the sign-in made the account (Sharkord 0.0.35 and newer): the one way to reset a
+    /// forgotten password, answered this once, so it must reach the user.
+    pub recovery_code: Option<String>,
+}
+
+/// A rail entry just added, and its new account's [`SignedIn::recovery_code`].
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Added<Entry> {
+    #[serde(flatten)]
+    pub entry: Entry,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_code: Option<String>,
+}
+
 /// `origin` plus the innermost cause of a transport failure (a certificate or DNS problem, say),
 /// so "could not reach" says why.
 pub(crate) fn unreachable(origin: &str, error: &(dyn std::error::Error + 'static)) -> Error {
@@ -29,7 +50,7 @@ pub(crate) fn unreachable(origin: &str, error: &(dyn std::error::Error + 'static
 /// The body is serialised straight from the borrowed password (no `Value` holding a copy) and moved
 /// into the request, so Shiver holds no second copy of it; reqwest's own buffer is outside its
 /// control.
-pub async fn sign_in(origin: &str, identity: &str, password: &str) -> Result<String> {
+pub async fn sign_in(origin: &str, identity: &str, password: &str) -> Result<SignedIn> {
     if !origin.starts_with("https://") {
         return Err(Error::Refused(
             "Shiver will not send a password over http. Use an https address for this server."
@@ -63,10 +84,28 @@ pub async fn sign_in(origin: &str, identity: &str, password: &str) -> Result<Str
     }
 
     body.as_ref()
-        .and_then(|body| body.get("token"))
-        .and_then(Value::as_str)
-        .map(str::to_string)
+        .and_then(signed_in)
         .ok_or_else(|| Error::NotSharkord(origin.to_string()))
+}
+
+/// The answer to a sign-in that worked. The code is shown to the user as Shiver's own words, so a
+/// server only gets to put a code there.
+fn signed_in(body: &Value) -> Option<SignedIn> {
+    let is_code = |code: &&str| {
+        (1..=RECOVERY_CODE_LIMIT).contains(&code.len())
+            && code
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+    };
+
+    Some(SignedIn {
+        token: body.get("token")?.as_str()?.to_string(),
+        recovery_code: body
+            .get("recoveryCode")
+            .and_then(Value::as_str)
+            .filter(is_code)
+            .map(str::to_string),
+    })
 }
 
 /// Only a 4xx (bar 408 and 429) refuses the credentials; anything else is the server's trouble.
@@ -100,6 +139,27 @@ mod tests {
         let refused = sign_in("http://chat.example.com", "someone", "hunter2").await;
 
         assert!(matches!(refused, Err(Error::Refused(message)) if message.contains("https")));
+    }
+
+    #[test]
+    fn a_new_accounts_recovery_code_is_kept_if_it_is_one() {
+        let code = |body: Value| signed_in(&body).map(|signed_in| signed_in.recovery_code);
+        let real = "MRAK-2Z9D-XV8N-S1JW-62KN-GE53-01YS";
+
+        assert_eq!(
+            code(serde_json::json!({ "token": "t", "recoveryCode": real })),
+            Some(Some(real.to_string()))
+        );
+        assert_eq!(code(serde_json::json!({ "token": "t" })), Some(None));
+
+        for not_one in ["", "call 555 0100 to keep your account", &"A".repeat(65)] {
+            assert_eq!(
+                code(serde_json::json!({ "token": "t", "recoveryCode": not_one })),
+                Some(None)
+            );
+        }
+
+        assert_eq!(code(serde_json::json!({ "recoveryCode": real })), None);
     }
 
     #[test]

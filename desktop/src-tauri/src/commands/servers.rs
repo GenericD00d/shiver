@@ -80,13 +80,14 @@ pub async fn add_server(
     password: Option<Password>,
     account_label: Option<String>,
     remember_password: Option<bool>,
-) -> Result<ServerEntry> {
+) -> Result<login::Added<ServerEntry>> {
     let origin = normalize_origin(&origin)?;
     let info = probe::fetch_info(&origin).await?;
     let identity = identity
         .map(|identity| identity.trim().to_string())
         .filter(|identity| !identity.is_empty());
     let id = Uuid::new_v4().to_string();
+    let mut recovery_code = None;
 
     // credentials first: an entry is only written once its secrets are safely stored
     let signed_in = match (
@@ -99,7 +100,13 @@ pub async fn add_server(
                 .take(&origin, identity, password)
             {
                 Some(token) => token,
-                None => Zeroizing::new(login::sign_in(&origin, identity, password).await?),
+                None => {
+                    let signed_in = login::sign_in(&origin, identity, password).await?;
+
+                    recovery_code = signed_in.recovery_code;
+
+                    Zeroizing::new(signed_in.token)
+                }
             };
 
             store_credentials(&id, &token, password, remember_password != Some(false)).await?;
@@ -149,7 +156,10 @@ pub async fn add_server(
 
     crate::watch::sync(&app);
 
-    added
+    Ok(login::Added {
+        entry: added?,
+        recovery_code,
+    })
 }
 
 /// Removes a server and everything Shiver keeps about it: pages, browser profile, credentials,
@@ -250,7 +260,8 @@ pub async fn log_out_server(app: AppHandle, store: State<'_, Store>, id: String)
 }
 
 /// Signs an existing entry in (added without credentials, or its password changed). The page is
-/// rebuilt by the shell afterwards so the new session takes effect.
+/// rebuilt by the shell afterwards so the new session takes effect. Answers a new account's recovery
+/// code ([`login::SignedIn`]).
 #[tauri::command]
 pub async fn sign_in_server(
     app: AppHandle,
@@ -259,10 +270,14 @@ pub async fn sign_in_server(
     identity: String,
     password: Password,
     remember_password: Option<bool>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     let origin = entry_of(&store, &id)?.origin;
     let identity = identity.trim().to_string();
-    let token = Zeroizing::new(login::sign_in(&origin, &identity, &password).await?);
+    let login::SignedIn {
+        token,
+        recovery_code,
+    } = login::sign_in(&origin, &identity, &password).await?;
+    let token = Zeroizing::new(token);
 
     store_credentials(&id, &token, &password, remember_password != Some(false)).await?;
 
@@ -282,7 +297,7 @@ pub async fn sign_in_server(
     app.state::<Recovery>().forget_entry(&id);
     crate::watch::restart(&app, &id);
 
-    Ok(())
+    Ok(recovery_code)
 }
 
 /// Takes back the stored password (the session stays until it expires).

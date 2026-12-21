@@ -3,6 +3,15 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Fixed
+
+- Signing in through Shiver with a new username makes an account, and Sharkord 0.0.35 answers that
+  with a recovery code, the way to reset a forgotten password. Shiver dropped it; it now shows it, once,
+  to be saved. An account made through Shiver 0.2.15 or older can get a new code in Sharkord, under
+  User settings > Password.
+
 ## 0.2.15 (2026-12-21)
 
 ### Changed

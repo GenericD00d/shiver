@@ -1,10 +1,10 @@
-import type { Folder, MutedChannel, NotifyLevel, ServerCheck, ServerInfo, TrustedLink } from '../../shared/web/types';
+import type { Folder, MutedChannel, NewAccount, NotifyLevel, ServerCheck, ServerInfo, TrustedLink } from '../../shared/web/types';
 
 import type { ColorPreset, Colors } from '../../shared/web/settings';
 
 export { DEFAULT_ACCENT_COLOR, DEFAULT_COLORS, DEFAULT_RAIL_COLOR, DEFAULT_THEME_COLOR, MAX_SOUND_VOLUME } from '../../shared/web/settings';
 
-export type { ColorPreset, Folder, MutedChannel, NotifyLevel, ServerCheck, ServerInfo, TrustedLink };
+export type { ColorPreset, Folder, MutedChannel, NewAccount, NotifyLevel, ServerCheck, ServerInfo, TrustedLink };
 
 export type ServerEntry = {
   id: string;
