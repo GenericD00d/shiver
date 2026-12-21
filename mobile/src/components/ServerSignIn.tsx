@@ -6,13 +6,15 @@ type Props = {
   server: ServerEntry;
   /** Shiver keeps its password already */
   remembered: boolean;
+  /** shows a new account's recovery code, until it is saved */
+  showCode: (code: string | null) => Promise<void>;
   /** signed in */
   onDone: () => void;
   onCancel: () => void;
 };
 
 /** Signing a server in again, for Shiver's own connection to it (its page keeps its own sign-in). */
-export const ServerSignIn = ({ server, remembered, onDone, onCancel }: Props) => (
+export const ServerSignIn = ({ server, remembered, showCode, onDone, onCancel }: Props) => (
   <div className="modal-backdrop">
     <SignInForm
       key={server.id}
@@ -33,7 +35,7 @@ export const ServerSignIn = ({ server, remembered, onDone, onCancel }: Props) =>
       }
       remembered={remembered}
       onSubmit={async (identity, password, remember) => {
-        await api.signInServer(server.id, identity, password, remember);
+        await showCode(await api.signInServer(server.id, identity, password, remember));
         onDone();
       }}
       onCancel={onCancel}

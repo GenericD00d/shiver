@@ -33,7 +33,9 @@ struct Connection {
 
 impl Connection {
     async fn open(origin: &str, identity: &str, password: &str) -> Result<(Self, Value), Failure> {
-        let token = shiver_core::login::sign_in(origin, identity, password).await?;
+        let token = shiver_core::login::sign_in(origin, identity, password)
+            .await?
+            .token;
 
         let ws_url = format!(
             "{}/?connectionParams=1",

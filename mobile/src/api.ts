@@ -5,6 +5,7 @@ import type {
   Folder,
   NotifyLevel,
   PushStatus,
+  NewAccount,
   ServerCheck,
   Registry,
   ServerEntry,
@@ -31,11 +32,12 @@ export const api = {
     password: string | null,
     accountLabel: string | null,
     rememberPassword: boolean
-  ) => invoke<ServerEntry>('add_server', { origin, identity, password, accountLabel, rememberPassword }),
+  ) => invoke<ServerEntry & NewAccount>('add_server', { origin, identity, password, accountLabel, rememberPassword }),
 
-  /** Signs an existing server in again (sessions last a week and cannot be refreshed). */
+  /** Signs an existing server in again (sessions last a week and cannot be refreshed).
+   * Answers a new account's recovery code. */
   signInServer: (id: string, identity: string, password: string, rememberPassword: boolean) =>
-    invoke<void>('sign_in_server', { id, identity, password, rememberPassword }),
+    invoke<string | null>('sign_in_server', { id, identity, password, rememberPassword }),
 
   /** per server: waiting for a sign-in, password kept, a problem watching it, plugin version */
   sessionStates: () => invoke<SessionStates>('session_states'),

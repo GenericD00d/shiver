@@ -29,8 +29,11 @@ export type ServerInfo = {
   iconUrl: string | null;
 };
 
+/** A sign-in that made the account answers its recovery code, this once (`login::SignedIn`). */
+export type NewAccount = { recoveryCode?: string };
+
 /**
  * `/info` plus the companion plugin's version: null when it is not installed, absent when Shiver
  * could not ask (no credentials), which must not be drawn as lacking it.
  */
-export type ServerCheck = ServerInfo & { plugin?: string | null };
+export type ServerCheck = ServerInfo & { plugin?: string | null } & NewAccount;

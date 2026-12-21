@@ -23,6 +23,7 @@ import { useSessions } from '../src/sessions';
 import type { Registry, Settings } from '../src/types';
 import { Menu } from '../../shared/web/components/Menu';
 import { Rail, type RailServer } from '../../shared/web/components/Rail';
+import { useRecoveryCode } from '../../shared/web/components/RecoveryCode';
 import { RenameFolderForm } from '../../shared/web/components/RenameFolderForm';
 import type { MenuEntry } from '../../shared/web/menus';
 import type { Colors } from '../../shared/web/settings';
@@ -181,6 +182,11 @@ const QuickRail = () => {
     [view]
   );
 
+  const { showCode, recoveryCode } = useRecoveryCode();
+  const codeShown = useRef(false);
+
+  codeShown.current = recoveryCode !== null;
+
   const { sessions, read: readSessions } = useSessions(unread, layer?.kind === 'settings', layer !== null);
 
   const refresh = useCallback(async () => {
@@ -225,6 +231,9 @@ const QuickRail = () => {
   useEffect(
     () =>
       onBack(() => {
+        // shown this once, so only its own button puts it away
+        if (codeShown.current) return;
+
         const current = layerRef.current;
 
         // a screen is left for the page behind, as its Back does
@@ -406,6 +415,7 @@ const QuickRail = () => {
         <ServerSignIn
           server={target}
           remembered={sessions.remembered.includes(layer.entryId)}
+          showCode={showCode}
           onDone={() => {
             readSessions();
             setLayer(returnTo(layer));
@@ -413,6 +423,8 @@ const QuickRail = () => {
           onCancel={() => setLayer(returnTo(layer))}
         />
       ) : null}
+
+      {recoveryCode}
 
       {layer?.kind === 'error' ? (
         <div className="modal-backdrop">

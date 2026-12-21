@@ -11,6 +11,7 @@ import { WelcomePanel } from './components/WelcomePanel';
 import { AddServerForm } from '../../shared/web/components/AddServerForm';
 import { Confirm } from '../../shared/web/components/Confirm';
 import { Rail } from '../../shared/web/components/Rail';
+import { useRecoveryCode } from '../../shared/web/components/RecoveryCode';
 import { RenameFolderForm } from '../../shared/web/components/RenameFolderForm';
 import { Connecting as ConnectingView } from '../../shared/web/components/Connecting';
 import { SignInForm } from '../../shared/web/components/SignInForm';
@@ -76,6 +77,7 @@ export const App = () => {
   const [linkedOrigin, setLinkedOrigin] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>('server');
+  const { showCode, recoveryCode } = useRecoveryCode();
   /** the server or folder a screen is about: one to remove, sign in to, or rename */
   const [subject, setSubject] = useState<string | null>(null);
   // `<entry id>:<channel id>` of the conversation shown beside the DM list
@@ -428,7 +430,7 @@ export const App = () => {
 
   const handleSignIn = useCallback(
     async (id: string, identity: string, password: string, rememberPassword: boolean) => {
-      await api.signInServer(id, identity, password, rememberPassword);
+      await showCode(await api.signInServer(id, identity, password, rememberPassword));
 
       setSubject(null);
       await refresh();
@@ -436,7 +438,7 @@ export const App = () => {
       // opened through the usual path, so the rebuilt page comes up behind the connecting screen
       await openServer(id);
     },
-    [openServer, refresh]
+    [openServer, refresh, showCode]
   );
 
   const handleSettingsSaved = useCallback(
@@ -573,6 +575,8 @@ export const App = () => {
             </div>
           ) : null}
 
+          {recoveryCode}
+
           {panel === 'add' ? (
             <div className="modal-backdrop">
               <AddServerForm
@@ -586,7 +590,13 @@ export const App = () => {
                     whenever you like from the server's own menu.
                   </>
                 }
-                check={api.checkServer}
+                check={async (...asked) => {
+                  const found = await api.checkServer(...asked);
+
+                  await showCode(found.recoveryCode);
+
+                  return found;
+                }}
                 add={async ({ origin, identity, password, accountLabel }) => {
                   const entry = await api.addServer(
                     origin,
@@ -596,6 +606,7 @@ export const App = () => {
                     !!password
                   );
 
+                  await showCode(entry.recoveryCode);
                   setLinkedOrigin(null);
                   await handleAdded(entry.id);
                 }}

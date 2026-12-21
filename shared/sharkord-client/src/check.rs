@@ -16,7 +16,7 @@ use zeroize::Zeroizing;
 
 const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
 
-#[derive(Debug, serde::Serialize)]
+#[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerCheck {
     #[serde(flatten)]
@@ -24,6 +24,9 @@ pub struct ServerCheck {
     /// Absent when unchecked (no credentials); `None` when checked and not installed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plugin: Option<Option<String>>,
+    /// When the check made the account; see [`login::SignedIn`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_code: Option<String>,
 }
 
 /// The session the last check signed in with, so adding that server does not sign in again.
@@ -70,20 +73,34 @@ pub async fn check_server(
             .filter(|identity| !identity.is_empty()),
         password.filter(|password| !password.is_empty()),
     ) else {
-        return Ok(ServerCheck { info, plugin: None });
+        return Ok(ServerCheck {
+            info,
+            plugin: None,
+            recovery_code: None,
+        });
     };
 
-    let token = Zeroizing::new(login::sign_in(&origin, identity, password).await?);
+    let login::SignedIn {
+        token,
+        recovery_code,
+    } = login::sign_in(&origin, identity, password).await?;
+    let token = Zeroizing::new(token);
 
     tokio::time::sleep(joins.take(&origin).wait).await;
 
-    let session = crate::connection::open(&origin, &token, false).await?;
+    let plugin = match crate::connection::open(&origin, &token, false).await {
+        Ok(session) => Some(session.joined.plugin_version.clone()),
+        // the account was just made, and its code is not answered again: it goes out regardless
+        Err(_) if recovery_code.is_some() => None,
+        Err(error) => return Err(error.into()),
+    };
 
     kept.keep(&origin, identity, password, token);
 
     Ok(ServerCheck {
         info,
-        plugin: Some(session.joined.plugin_version.clone()),
+        plugin,
+        recovery_code,
     })
 }
 

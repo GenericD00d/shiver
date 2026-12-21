@@ -119,7 +119,8 @@ scripts/check-sharkord.py  checks Sharkord still has the test ids, storage keys,
       `prune_folders`.
   - Each change to the top level renumbers it 0, 1, 2…
 - **`http`**: `client()` (pooled, no redirects), `bytes_within_limit`, `MAX_BODY`.
-- **`login`**: `sign_in` (`POST /login` → token).
+- **`login`**: `sign_in` (`POST /login` → `SignedIn`: the token, and a new account's recovery code,
+  checked to be one). `Added` (a new rail entry with that code, `add_server`'s answer).
 - **`jwt`**: reads `exp` only.
   - `freshness`→`Freshness` {Fresh, Due (use it, renew in the background), Expired}, and `outlasts`.
   - `Renewals` (`begin`/`succeeded`): one background renewal per entry per 5 min.
@@ -179,7 +180,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
   else this device's, else the join; both apps); `settle_floor` (a channel read below its floor
   lowers it, so what arrives afterwards counts; it is never raised).
 - **`check_server(origin, identity, password, &CheckedSessions, &Joins) -> ServerCheck {info,
-  plugin}`**: plugin absent means not asked; its join takes a `Joins` place.
+  plugin, recovery_code}`**: plugin absent means not asked, or that a new account's connection
+  failed (its recovery code still goes out); its join takes a `Joins` place.
   `CheckedSessions::take` hands `add_server` the check's session for the same credentials.
 
 ### desktop/src-tauri (`shiver`)
@@ -465,6 +467,7 @@ Kotlin in each plugin's `android/src/main/java`.
 | `components/UpdateNotice.tsx` | `UpdateNotice`: a newer release (take it: install or download, per app; Later; Skip this version) |
 | `components/AddServerForm.tsx` | `AddServerForm` (`NewServer`): check the address, then sign in and add, or add for signing in on the server's own page; account label; `initialOrigin` (a `sharkord://` link's address, still checked) |
 | `components/SignInForm.tsx` | `SignInForm`: sign a server in again, keeping the password if asked |
+| `components/RecoveryCode.tsx` | `useRecoveryCode`: shows a new account's recovery code over everything (`recoveryCode`), awaited with `showCode` before moving on from the sign-in |
 | `components/Confirm.tsx` | `Confirm`: a question as a dialog card; `armMs` holds the button back from the touch that opened it |
 | `components/SettingsSections.tsx` | the settings sections both clients have, each a `SettingsCard` editing its fields of the app's draft: `AppearanceSection` (`AppearanceFields`: the presets, built-in and saved, the five colours, saving these as a preset), `NotificationsSection` (volume; the platform's own switches as children), `AboutSection` (version, check for updates, take it) |
 | `components/Rail.tsx` | `Rail` (`RailServer`, `RailScreen`): direct messages, servers and folders (collapsing to a 2×2 preview), add, settings; badges, the offline mark, `notices` (an amber mark and a tooltip line, for a desktop api mismatch), the active ring; one drag on Pointer Events (a mouse lifts after a small move, a finger after a hold, which released still asks for the menu); children above settings. Styled by `components/rail.css` |
