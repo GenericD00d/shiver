@@ -3,6 +3,17 @@
 Shiver's apps share one version. The companion plugin's own version is noted where it changed.
 Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
 
+## Unreleased
+
+### Changed
+
+- Checked against Sharkord 0.0.35. The apps work with servers on 0.0.35 and on older releases as
+  before, and a conversation a plugin holds with you (new in 0.0.35) is left out of the DM list
+  rather than shown without a name; its messages still notify as DMs.
+- Companion plugin 0.4.0 is built for Sharkord 0.0.35's plugin SDK 3, which Sharkord requires: a
+  0.0.35 server refuses plugin 0.3.2, and a server on 0.0.34 or older refuses 0.4.0. Keep 0.3.2 on
+  those servers until they update. Nothing else about the plugin changed.
+
 ## 0.2.14 (2026-12-15)
 
 ### Fixed

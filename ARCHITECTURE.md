@@ -151,7 +151,7 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
 
 - **`wire`**: frames, request ids and the payload parsers. `join_dms` takes the join's
   `directMessages` (Sharkord 0.0.28), or else asks `dms.get`. `parse_dms` leaves out a conversation
-  the user closed.
+  the user closed, and one a plugin holds (Sharkord 0.0.35: a `pluginId` and no `userId`).
 - **`html`**: `plain_text` and `mentioned`→`Mentions {users, roles}`: a message's text and mentions,
   each `>` looked for once.
 - **`connection`**: `open`, the join and subscriptions, `Session::next_event`, `call`, and the watch
@@ -721,7 +721,7 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
   still starting.
 - Its server-list toggle and desktop-settings entry are hidden, since the rail always shows and has
   its own settings: the top bar's buttons on Sharkord 0.0.33, items in the server and settings menus
-  on 0.0.34.
+  on 0.0.34 and newer.
 
 ### Deep links
 

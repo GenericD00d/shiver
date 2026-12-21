@@ -26,9 +26,9 @@ import subprocess
 import sys
 import tempfile
 
-# The Sharkord commit the bridges were last checked against (client 0.0.34). Bump it after checking
+# The Sharkord commit the bridges were last checked against (client 0.0.35). Bump it after checking
 # the bridges against a newer release.
-SHARKORD_REF = "861725e8368a5a88f439d767d118985384dc44ec"
+SHARKORD_REF = "0ab00eb30cfe7087b6c63fd7f96773974acac931"
 
 # Classes Shiver still matches for servers on an older Sharkord, which the pinned one dropped, and
 # what for. Each must still be in Shiver's sources; drop one with the code that matches it.

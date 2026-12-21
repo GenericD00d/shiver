@@ -7,8 +7,17 @@ endpoints that let this server wake your phone while Shiver is closed. It also d
 their role colour, for everyone on the server. Statuses, push and colours have sections of their own
 below.
 
-Needs Sharkord **0.0.25 or newer** (plugin SDK 2). A server on 0.0.24 refuses to load it, and the
-0.0.24 version of this plugin refuses to load on 0.0.25 — the SDK version is checked both ways.
+Needs Sharkord **0.0.35 or newer** (plugin SDK 3). Sharkord loads a plugin only when its SDK version
+matches the server's exactly, so each SDK has its own line of this plugin:
+
+| Sharkord | Plugin SDK | This plugin |
+|---|---|---|
+| 0.0.35 and newer | 3 | 0.4.0 and newer |
+| 0.0.25 to 0.0.34 | 2 | 0.3.2 |
+| 0.0.24 | 1 | the 0.0.24 version |
+
+A server on the wrong one refuses to load the plugin, and says so in its log. Update Sharkord and
+the plugin together.
 
 ## Installing
 

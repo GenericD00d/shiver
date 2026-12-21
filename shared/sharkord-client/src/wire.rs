@@ -587,6 +587,27 @@ mod tests {
         );
     }
 
+    /// Sharkord 0.0.35 lets a plugin hold a conversation with a user: it has a `pluginId` and a null
+    /// `userId`. Shiver has no name or picture for one, so it is left out, and the rest still list.
+    #[test]
+    fn a_plugins_conversation_is_left_out_and_the_rest_still_list() {
+        let data = serde_json::json!({
+            "users": [{ "id": 2, "name": "Smiddy" }],
+            "directMessages": [
+                { "channelId": 9, "userId": null, "pluginId": "temp-share", "lastMessageAt": 300, "closedAt": null },
+                { "channelId": 10, "userId": 2, "pluginId": null, "lastMessageAt": 200, "closedAt": null }
+            ]
+        });
+        let joined = parse_join(&data);
+        let dms = parse_dms(
+            join_dms(&data).unwrap(),
+            &joined,
+            "https://chat.example.com",
+        );
+
+        assert_eq!(dms.iter().map(|dm| dm.channel_id).collect::<Vec<_>>(), [10]);
+    }
+
     #[test]
     fn read_state_frames_accept_doubles() {
         assert_eq!(

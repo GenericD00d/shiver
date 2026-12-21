@@ -167,6 +167,17 @@ touches the plugin, its relay, both bridges and the core. A phone reconnects whe
 so the join covers it. The gap left is a desktop that stays connected while a mute is made
 elsewhere. Live updates are worth adding if that comes up.
 
+## 2026-12-20: The companion plugin follows Sharkord's plugin SDK, one line per SDK
+
+Sharkord 0.0.35 moved its plugin SDK from 2 to 3 and loads a plugin only when the versions match
+exactly, so no single build of the companion plugin loads on both 0.0.34 and 0.0.35. Nothing the
+plugin uses changed shape (its actions take the same invoker, and actions without a required
+permission are still open to anyone who may use plugins), so 0.4.0 is 0.3.2 with `sdkVersion: 3`.
+Servers on 0.0.34 or older keep 0.3.2: the apps read both alike, since the actions and the
+`__SHIVER_PLUGIN__` announcement are unchanged. The manager installs a plugin's latest release, so
+it can't give 0.3.2 to an older server; its admins update Sharkord first. `scripts/check-sharkord.py`
+and the end-to-end check pin 0.0.35.
+
 ## Open items
 
 - **macOS builds.** wry grants every page the camera and microphone there, so a macOS build must not
