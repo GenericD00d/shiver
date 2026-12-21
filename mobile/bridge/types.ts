@@ -31,6 +31,8 @@ declare global {
     __SHIVER_SET_THEME__?: (theme: ShiverTheme | null) => void;
     /** polled by the core: this server's muted channels */
     __SHIVER_MUTED__?: () => number[];
+    /** called by the core with the plugin's list, when its own connection read a newer one */
+    __SHIVER_SET_MUTED__?: (muted: number[]) => void;
     /** polled by the core: links to open in the browser (handed over once) */
     __SHIVER_OPEN__?: () => string[];
     /** each channel's latest message time since the last read, as `[channel id, ms]` */

@@ -446,6 +446,7 @@ fn on_joined(app: &AppHandle, entry_id: &str, joined: &sharkord::Joined) {
     // the list all the user's devices follow; it may have changed elsewhere since this one last looked
     if let Some(mutes) = &joined.shared_mutes {
         replace_mutes(app, entry_id, mutes);
+        webview::set_muted_in_page(app, entry_id, mutes);
     }
 
     plugin_seen(app, entry_id, joined.plugin_version.clone());

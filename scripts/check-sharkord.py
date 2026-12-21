@@ -130,6 +130,22 @@ CONTRACTS = [
         r"className=\"flex min-w-0 flex-1[^\"]*\">\s*<span className=\{cn\('truncate', \{ 'opacity-50': isMuted \}\)\}>",
     ),
     (
+        "the channel list button's badge in a `relative ... md:hidden` box, a `size-2.5` dot past 99, counting "
+        "muted channels too (`installUnreadBadges`)",
+        "apps/client/src/components/content-header/channel-list-button.tsx",
+        r'useTotalUnreadCount\(\)[\s\S]*<div className="relative flex md:hidden">[\s\S]*<UnreadCount[\s\S]*size-2\.5',
+    ),
+    (
+        "a collapsed category's badge in its header, its first child, with `data-category-id` (`installUnreadBadges`)",
+        "apps/client/src/components/left-sidebar/categories.tsx",
+        r"data-category-id=\{category\.id\}\s*>\s*<div [\s\S]*!expanded && unreadCount > 0 && \(\s*<UnreadCount",
+    ),
+    (
+        "`channels.onReadStateDelta` adding to a channel's unread count (`noteUnread`)",
+        "apps/client/src/features/server/channels/subscriptions.ts",
+        r"channels\.onReadStateDelta\.subscribe",
+    ),
+    (
         "voice-channel chat and thread panels that cover a narrow page as `max-lg:absolute`, `w-0` when "
         "closed (SIDE_PANEL), in a `bg-card` column with a left border (the bell's room)",
         "apps/client/src/components/resizable-sidebar/index.tsx",

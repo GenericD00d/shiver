@@ -29,6 +29,7 @@ import {
   shiverPluginState
 } from '../../shared/web/bridge/sharkord';
 import { applyPageTheme } from '../../shared/web/bridge/theme';
+import { installUnreadBadges } from '../../shared/web/bridge/unread';
 import { installSessionShim, takeSeedFromLocation } from '../../shared/web/session';
 import { installEditInComposer } from './edit';
 import { installRailSwipe, openRail, setHome } from './home';
@@ -68,30 +69,36 @@ function install(shiver: ShiverConfig) {
   installAutoReconnect(shiver.session, shiver.entryId, installDisconnectReport());
   installQuietReconnect();
 
-  const muted = new Set(shiver.muted);
+  let muted: ReadonlySet<number> = new Set(shiver.muted);
+  const mutesChanged = installUnreadBadges(() => muted);
+  const setMuted = (next: Iterable<number>) => {
+    muted = new Set(next);
+    seedSharkordMutes(muted);
+    mutesChanged();
+  };
 
   defineHook('__SHIVER_MUTED__', () => [...muted]);
+  // the plugin's list, as the core's own connection found it: the core reads this page's list back,
+  // which would otherwise undo what was muted on another device since the page loaded
+  defineHook('__SHIVER_SET_MUTED__', (next) => setMuted(next));
   installDmList(shiver.origin);
   installLongPress();
 
   // Sharkord's mute is the face of Shiver's: a toggle there changes Shiver's list, which the core polls
   watchSharkordMutes((channelId, isMuted) => {
-    if (isMuted) muted.add(channelId);
-    else muted.delete(channelId);
+    const before = muted;
+    const after = new Set(before);
 
-    seedSharkordMutes(muted);
-    pushMutesToPlugin([...muted]);
+    if (isMuted) after.add(channelId);
+    else after.delete(channelId);
+
+    setMuted(after);
+    void pushMutesToPlugin(before, after).then((stored) => stored && setMuted(stored));
   });
   seedSharkordMutes(muted);
 
   void syncMutesWithPlugin([...muted]).then((merged) => {
-    if (!merged) return;
-
-    muted.clear();
-
-    for (const id of merged) muted.add(id);
-
-    seedSharkordMutes(muted);
+    if (merged) setMuted(merged);
   });
 
   const { pushEndpoint, retiredPushEndpoints } = shiver;

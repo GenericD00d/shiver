@@ -13,6 +13,7 @@ export type SharkordChannel = {
   id: number;
   name: string;
   isDm?: boolean;
+  categoryId?: number | null;
   /** `TEXT` or `VOICE` */
   type?: string;
 };

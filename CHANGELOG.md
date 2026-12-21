@@ -11,6 +11,12 @@ Entries up to 0.2.8 were reconstructed from the commit history on 2026-11-13.
   with a recovery code, the way to reset a forgotten password. Shiver dropped it; it now shows it, once,
   to be saved. An account made through Shiver 0.2.15 or older can get a new code in Sharkord, under
   User settings > Password.
+- Muted channels no longer light up Sharkord's own badges: the dot on the channel list button, which
+  stayed until the muted channel was opened, and the count on a collapsed category.
+- Android: a channel muted on another device stays muted. The phone took the new list when it
+  connected, then its open page handed back the old one, and the channel notified again.
+- Muting a channel no longer unmutes one muted on another device since the page loaded. Each change
+  wrote the device's whole list to the companion plugin; it now changes only that channel.
 
 ## 0.2.15 (2026-12-21)
 

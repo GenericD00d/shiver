@@ -4,6 +4,7 @@
  * are posted into the page and the plugin's client bundle relays them to its server actions.
  */
 
+import { toggledBetween } from './mutes';
 import { SHIVER_PLUGIN_ID, sharkordStore } from './sharkord';
 
 declare global {
@@ -129,8 +130,34 @@ export async function syncMutesWithPlugin(local: number[]): Promise<number[] | n
   return merged;
 }
 
-export function pushMutesToPlugin(mutedChannels: number[]) {
-  void callPlugin('setMutedChannels', { mutedChannels });
+let pushing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Makes the change from `before` to `after` in the plugin's list, not the whole of `after`: this page
+ * may not have heard of a channel muted on another device, which writing its list back would unmute
+ * everywhere. One at a time, since each reads the list first. Returns the list now, or null without
+ * a plugin.
+ */
+export function pushMutesToPlugin(before: ReadonlySet<number>, after: ReadonlySet<number>): Promise<number[] | null> {
+  const push = async () => {
+    const remote = await callPlugin('getMutedChannels');
+
+    if (!remote) return null;
+
+    const next = new Set(remote.mutedChannels ?? []);
+
+    for (const [channelId, muted] of toggledBetween(before, after)) {
+      if (muted) next.add(channelId);
+      else next.delete(channelId);
+    }
+
+    return (await callPlugin('setMutedChannels', { mutedChannels: [...next] }))?.mutedChannels ?? null;
+  };
+  const pushed = pushing.then(push);
+
+  pushing = pushed.catch(() => null);
+
+  return pushed;
 }
 
 /**
