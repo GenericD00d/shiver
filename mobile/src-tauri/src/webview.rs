@@ -268,6 +268,29 @@ pub fn mark_all_read_in_page(app: &AppHandle, entry: &ServerEntry) {
     ));
 }
 
+/// Hands the page on screen a mute list the core's own connection read from the plugin, which is newer
+/// than the one the page loaded with: the core reads the page's list back (`read_mutes`), and would
+/// take the old one again.
+pub fn set_muted_in_page(app: &AppHandle, entry_id: &str, muted: &[i64]) {
+    let showing = app.state::<Showing>().server().as_deref() == Some(entry_id);
+    let origin = app
+        .state::<Store>()
+        .registry()
+        .server(entry_id)
+        .map(|server| server.origin.clone());
+
+    let (true, Some(origin), Ok(window)) = (showing, origin, main_window(app)) else {
+        return;
+    };
+
+    // checked again in the page: it may have moved on meanwhile
+    let _ = window.eval(format!(
+        "if (location.origin === {} && window.__SHIVER_SET_MUTED__) window.__SHIVER_SET_MUTED__({});",
+        json!(origin),
+        json!(muted)
+    ));
+}
+
 /// Opens the conversation with `user` in `entry`'s page, when that is the page on screen and
 /// loaded; otherwise false, and nothing is done.
 pub fn open_dm_in_page(app: &AppHandle, entry: &ServerEntry, user: &str) -> bool {

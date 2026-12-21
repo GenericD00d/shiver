@@ -411,7 +411,8 @@ Modules: `lib` (the public types), `wire`, `html`, `unread`, `connection`, `chec
     `queue_dm`/`take_queued_dm`, `set_background`, `in_background`, `kept_by_page`.
   - `show_server`; `show_failed` (back to Shiver's page with `#failed=<id>`); `go_home`;
     `open_dm_in_page` (`__SHIVER_OPEN_DM__` in the loaded page on screen); `mark_all_read_in_page`
-    (`__SHIVER_MARK_ALL_READ__`, likewise); `emit_home` (events only
+    (`__SHIVER_MARK_ALL_READ__`, likewise); `set_muted_in_page` (`__SHIVER_SET_MUTED__`: a join's
+    `shared_mutes`, or the page would hand its older list back); `emit_home` (events only
     while Shiver's page is up, and to the screens over a page); `without_seed`.
   - `install_bridge`/`PageContext`: that entry's own config only.
   - `read_mutes`: the page's mutes, outside links, and the retired push endpoints the plugin
@@ -481,6 +482,7 @@ Kotlin in each plugin's `android/src/main/java`.
 | `bridge/sharkord.ts` | Sharkord store types; test-id selectors (`SIDEBAR`, `CHANNEL_ITEM`, `DM_ITEM`…); `sharkordStore`, `watchStore`; pure store reads (`notificationTarget`/`NotificationTarget`: a notification's author and channel from its title, in any of the client's languages, the channel before or after the author; `notificationAuthor`: the author of one that names its channel, the desktop api's; `dmPartnerId`, `findDmChannelIdByUserName`, `readDms`/`DmChannel`, `fileUrl`, `shiverPluginState`; tested in `sharkord.test.ts`); `notificationFlags` (Sharkord's own notification switches for a level), `notifyAllows`, `rowName`, `dmRowName`, `isDmRowFor` (a DM row by its exact name), `channelOfRow`, `markAllChannelsRead`, `installMuteStyles` (a muted row's unread pill hidden, by Sharkord's own dimming), `pressEscape`, `closeDialog` (Sharkord's topmost open dialog, as Escape), `IMAGE_VIEWER`, `RECONNECTING_OVERLAY`, `SIDE_PANEL` and `OLD_SIDE_PANEL` (before Sharkord 0.0.34), `NARROW`, `SHIVER_PLUGIN_ID` |
 | `bridge/messages.ts` | `watchDmActivity`: each DM conversation's latest message, and which the user closed, from the page's own connection (the join's `directMessages`; on a server older than 0.0.28 it asks `dms.get` once joined, under an id Sharkord's client ignores; then `messages.onNew`, sent and received alike, and `dms.onConversationUpdate`); `onRead`, a channel read to the end on any of the user's devices (`channels.onReadStateUpdate` with a count of 0); `readDmTimes`, `noteClosed`, `closedDms` (on `window`, so every bridge script reads one list); installed before the page opens its socket |
 | `bridge/mutes.ts` | Sharkord's own mute (0.0.27) as the face of Shiver's synced list: `watchSharkordMutes` (Storage reads and writes of `SHARKORD_MUTES_KEY`; a write diffed against what Sharkord last read or wrote names the channel toggled), `seedSharkordMutes` (Shiver's list, for Sharkord's next load), `readMutes`, `toggledBetween` |
+| `bridge/unread.ts` | Per-channel unread counts off the page's socket (`noteJoinedUnread`, `noteUnread`, fed by `messages.ts`), and `installUnreadBadges`: the channel list button's badge and a collapsed category's without muted channels |
 | `bridge/plugin.ts` | `callPlugin`, `waitForPlugin`, `syncMutesWithPlugin`, `pushMutesToPlugin`, `storeReadFloor` |
 | `bridge/channel-menu.ts` | "Mark all as read" added to Sharkord's channel menu (right-click, long press), which since 0.0.27 everyone gets, with its own mute item. `installChannelMenu` (`ChannelMenuSetup`), `channelPressed`, `requestChannelMenu`, `closeOpenMenu` (any Sharkord menu, as Escape) |
 | `bridge/features.ts` | `installSoundVolume`, `installAttachmentCards`, `installVoiceColors`, `installSidePanels` (Sharkord's voice chat and thread panels cover a narrow page instead of staying hidden), `installComposerWrap` (a long pasted line wraps instead of pushing the send button off a phone), `closeSidePanel` |
@@ -658,7 +660,9 @@ Kotlin in each plugin's `android/src/main/java`.
 - **Mutes** are Sharkord's own (`bridge/mutes.ts` watches its toggles), kept by the core per entry
   and in the companion plugin for all the user's devices. A page reconciles with the plugin as it
   loads (`syncMutesWithPlugin`), and the core takes the plugin's list on every join
-  (`shared_mutes`). Notifications, sounds and unread badges all leave muted channels out.
+  (`shared_mutes`) and hands it to the open page. A toggle changes only its channel in the plugin's
+  list (`pushMutesToPlugin`). Notifications, sounds and unread badges all leave muted channels out,
+  Sharkord's own badges included (`bridge/unread.ts`).
 
 ### Sessions: renewal and recovery
 
@@ -701,7 +705,7 @@ of those last two and of `_SELECT_CHANNEL__`'s target.
 
 ### Page hooks: Android
 
-`__SHIVER__` (config), `__SHIVER_MUTED__`, `__SHIVER_OPEN__`, `__SHIVER_SEEN__`, `__SHIVER_DMS__`,
+`__SHIVER__` (config), `__SHIVER_MUTED__`, `__SHIVER_SET_MUTED__`, `__SHIVER_OPEN__`, `__SHIVER_SEEN__`, `__SHIVER_DMS__`,
 `__SHIVER_CLEARED__`, `__SHIVER_BACK__`, `__SHIVER_OPEN_DM__`, `__SHIVER_MARK_ALL_READ__`,
 `__SHIVER_PLUGIN_STATE__` (read with the mutes), `__SHIVER_MOBILE_INSTALLED__`,
 `__SHIVER_SESSION_SHIM__`, `__SHIVER_SET_THEME__` (with the shared `_SET_SOUND_VOLUME__` and

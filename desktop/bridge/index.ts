@@ -32,6 +32,7 @@ import {
   watchStore
 } from '../../shared/web/bridge/sharkord';
 import { applyPageTheme } from '../../shared/web/bridge/theme';
+import { installUnreadBadges } from '../../shared/web/bridge/unread';
 import { onOpenDmFailure, openDmChannelId, selectChannelWhenReady, showConversation } from './conversations';
 import {
   connectionState,
@@ -71,6 +72,13 @@ function install(shiver: ShiverConfig) {
   let muted = new Set(shiver.muted);
   let state: SharkordState = {};
   let syncedMutes: number[] | null = null;
+  /** redraws Sharkord's own badges, once the page is there to have any */
+  let mutesChanged = () => {};
+  const setMuted = (next: Iterable<number>) => {
+    muted = new Set(next);
+    seedSharkordMutes(muted);
+    mutesChanged();
+  };
   let openDmFailed = false;
   let markAllRead = false;
   const dms = createDmTracker(shiver.origin);
@@ -107,10 +115,19 @@ function install(shiver: ShiverConfig) {
   seedSharkordMutes(muted);
 
   defineHook('__SHIVER_SET_MUTED__', (next, fromPlugin) => {
-    muted = new Set(next);
-    seedSharkordMutes(muted);
-    // the plugin's own list, read as the core connected: writing it back could undo a newer change
-    if (fromPlugin !== true) pushMutesToPlugin([...muted]);
+    const before = muted;
+
+    setMuted(next);
+
+    // the plugin's own list, read as the core connected, needs no writing back
+    if (fromPlugin === true) return;
+
+    void pushMutesToPlugin(before, muted).then((stored) => {
+      if (!stored) return;
+
+      setMuted(stored);
+      syncedMutes = stored;
+    });
   });
 
   defineHook('__SHIVER_SET_VOICE_LOCK__', setVoiceLocked);
@@ -252,6 +269,7 @@ function install(shiver: ShiverConfig) {
 
     reserveTopBarSpace();
     installMuteStyles();
+    mutesChanged = installUnreadBadges(() => muted);
     installAttachmentCards(shiver.minimiseAttachments);
     installAttachmentFocus();
     installSpellcheck(shiver.spellcheck);
@@ -280,9 +298,8 @@ function install(shiver: ShiverConfig) {
     void syncMutesWithPlugin([...muted]).then((merged) => {
       if (!merged) return;
 
-      muted = new Set(merged);
+      setMuted(merged);
       syncedMutes = merged;
-      seedSharkordMutes(muted);
     });
   });
 }

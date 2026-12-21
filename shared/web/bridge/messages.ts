@@ -11,15 +11,20 @@
  *   everyone who can see the channel, its author included, and each conversation the page hears of
  *   on `dms.onConversationUpdate` (one opened, closed or written in).
  *
+ * Each channel's unread count is on the same socket, and goes to `unread.ts`.
+ *
  * Sharkord's tRPC client numbers its own requests and ignores an answer to an id it did not send,
  * so the bridge's question, under a string id, is invisible to it. Must be installed before the page
  * opens its socket.
  */
 
+import { noteJoinedUnread, noteUnread } from './unread';
+
 const JOIN_PATH = 'others.joinServer';
 const MESSAGE_PATH = 'messages.onNew';
 const CONVERSATION_PATH = 'dms.onConversationUpdate';
 const READ_PATH = 'channels.onReadStateUpdate';
+const DELTA_PATH = 'channels.onReadStateDelta';
 const DMS_PATH = 'dms.get';
 const INSTALLED = Symbol.for('shiver.messages');
 /** the closed conversations, on `window` so that every bridge script in the page reads one list */
@@ -128,7 +133,7 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead 
     messages: Set<unknown>;
     /** its `dms.onConversationUpdate` subscription ids */
     conversations: Set<unknown>;
-    /** its `channels.onReadStateUpdate` subscription ids */
+    /** its `channels.onReadStateUpdate` and `onReadStateDelta` subscription ids */
     reads: Set<unknown>;
     /** the page's join, until it is answered */
     join: unknown;
@@ -169,6 +174,7 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead 
 
         if (state.join !== null && frame.id === state.join) {
           state.join = null;
+          noteJoinedUnread(data?.readStates);
 
           if (Array.isArray(data?.directMessages)) {
             state.listed = true;
@@ -180,6 +186,8 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead 
         } else if (state.conversations.has(frame.id)) {
           take([data]);
         } else if (state.reads.has(frame.id)) {
+          noteUnread(data);
+
           if (Number.isSafeInteger(data?.channelId) && data?.count === 0) onRead?.(data.channelId as number);
         } else if (state.messages.has(frame.id)) {
           const channelId = data?.channelId;
@@ -209,7 +217,8 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead 
       (data.includes(JOIN_PATH) ||
         data.includes(MESSAGE_PATH) ||
         data.includes(CONVERSATION_PATH) ||
-        data.includes(READ_PATH))
+        data.includes(READ_PATH) ||
+        data.includes(DELTA_PATH))
     ) {
       for (const frame of frames(data)) {
         const path = frame.params?.path;
@@ -223,7 +232,7 @@ export function watchDmActivity({ onMessage, onDmTimes, onClosedChanged, onRead 
           socket.listed = false;
         } else if (frame.method === 'subscription' && path === CONVERSATION_PATH) {
           state().conversations.add(frame.id);
-        } else if (frame.method === 'subscription' && path === READ_PATH) {
+        } else if (frame.method === 'subscription' && (path === READ_PATH || path === DELTA_PATH)) {
           state().reads.add(frame.id);
         } else if (frame.method === 'subscription' && path === MESSAGE_PATH) {
           const socket = state();
