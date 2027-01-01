@@ -1,0 +1,408 @@
+import { Theme, Icon, IconButton, Press, Badge, Dot, Face, Note, Heading, Button } from "theme.slint";
+import { Ui, Act, Sheet, MessageRow, FileRow, Reaction } from "data.slint";
+import { Bell } from "lists.slint";
+
+component File inherits Rectangle {
+    in property <FileRow> file;
+    property <bool> shown: root.file.image && root.file.ready;
+    width: root.shown ? root.file.wide : 280px;
+    height: root.shown ? root.file.high : 52px;
+    border-radius: Theme.round;
+    background: Theme.panel;
+    border-width: root.shown ? 0px : 1px;
+    border-color: Theme.line;
+    clip: true;
+    if root.shown: Image { width: 100%; height: 100%; source: root.file.picture; image-fit: contain; }
+    if !root.shown: HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Icon { source: @image-url("icons/file.svg"); } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.file.name; color: Theme.text; font-size: Theme.body; overflow: elide; }
+            Text { text: root.file.detail; color: Theme.dim; font-size: Theme.small; overflow: elide; }
+        }
+    }
+    Press { label: "Open " + root.file.name; chosen => { Act.attachment(root.file.url); } }
+}
+
+/// A finger held on a message opens its menu, as a right-click does (src/app.rs sees to those).
+component Hold inherits TouchArea {
+    in property <int> id;
+    property <bool> held;
+    callback tapped();
+    Timer {
+        interval: 450ms;
+        running: root.pressed && !root.held;
+        triggered => { root.held = true; Act.message-menu(root.id); }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) { self.held = false; }
+    }
+    clicked => { if (!root.held) { root.tapped(); } }
+}
+
+component Tool inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked();
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: press.has-hover ? Theme.raised : transparent;
+    Icon { source: root.icon; colorize: press.has-hover ? Theme.text : Theme.dim; }
+    press := Press { label: root.label; chosen => { root.clicked(); } }
+}
+
+component Message inherits Rectangle {
+    in property <MessageRow> it;
+    property <length> gutter: 40px;
+    min-height: column.preferred-height;
+
+    // around everything in the message, so it is hovered wherever the mouse is on it
+    press := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) { Ui.hovered = root.it.id; }
+            else if (Ui.hovered == root.it.id) { Ui.hovered = 0; }
+        }
+        if Theme.touch: Hold { width: 100%; height: 100%; id: root.it.id; }
+
+        column := VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: root.it.first ? 18px : 0px;
+            if root.it.day != "": HorizontalLayout {
+                padding-bottom: 16px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; horizontal-stretch: 1; Rectangle { height: 1px; background: Theme.line; } }
+                Text { text: root.it.day; color: Theme.dim; font-size: Theme.small; }
+                VerticalLayout { alignment: center; horizontal-stretch: 1; Rectangle { height: 1px; background: Theme.line; } }
+            }
+            if root.it.reply-author != "": HorizontalLayout {
+                height: 24px;
+                spacing: 6px;
+                // the line from the answer's face up to what it answers
+                Rectangle {
+                    width: root.gutter + 4px;
+                    clip: true;
+                    Rectangle {
+                        x: 20px;
+                        y: 11px;
+                        width: 60px;
+                        height: 40px;
+                        border-radius: 8px;
+                        border-width: 2px;
+                        border-color: Theme.hover;
+                    }
+                }
+                Text { text: root.it.reply-author; color: Theme.dim; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                Text { horizontal-stretch: 1; text: root.it.reply-text; color: Theme.dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                VerticalLayout {
+                    width: root.gutter;
+                    alignment: start;
+                    if root.it.first: Rectangle {
+                        width: root.gutter;
+                        height: root.gutter;
+                        Face { size: root.gutter; picture: root.it.icon; pictured: root.it.pictured; initials: root.it.initials; }
+                        Dot { x: 28px; y: 28px; online: root.it.online; behind: Theme.ground; }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    if root.it.first: HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Text { text: root.it.author; color: Theme.text; font-size: Theme.message; font-weight: 500; overflow: elide; }
+                        Text { text: root.it.time; color: Theme.dim; font-size: 12px; vertical-alignment: center; }
+                    }
+                    Rectangle {
+                        border-radius: 6px;
+                        background: root.it.to-me ? Theme.raised.with-alpha(0.7)
+                            : press.has-hover && !Theme.touch ? Theme.panel : transparent;
+                        VerticalLayout {
+                            padding: 4px;
+                            spacing: 4px;
+                            if root.it.has-body: StyledText {
+                                text: root.it.body;
+                                default-color: Theme.text;
+                                default-font-size: Theme.message;
+                                link-color: Theme.text;
+                                selectable: !Theme.touch;
+                                selection-background-color: Theme.accent.with-alpha(0.35);
+                                link-clicked(url) => { Act.link(url); }
+                                // the text keeps every press for itself, and a phone needs the hold
+                                if Theme.touch: Hold {
+                                    width: 100%;
+                                    height: 100%;
+                                    id: root.it.id;
+                                    tapped => {
+                                        if (root.it.links == 1) { Act.link(root.it.link); }
+                                        if (root.it.links > 1) { Act.message-menu(root.it.id); }
+                                    }
+                                }
+                            }
+                            if root.it.edited: Text { text: "(edited)"; color: Theme.dim; font-size: 11px; }
+                            for file in root.it.files: HorizontalLayout {
+                                alignment: start;
+                                File { file: file; }
+                            }
+                            if root.it.reactions.length > 0: HorizontalLayout {
+                                alignment: start;
+                                spacing: 4px;
+                                padding-top: 2px;
+                                for reaction in root.it.reactions: Rectangle {
+                                    height: 34px;
+                                    width: inner.preferred-width;
+                                    border-radius: 8px;
+                                    border-width: 1px;
+                                    border-color: reaction.mine ? Theme.dim : Theme.hover;
+                                    background: reaction.mine ? Theme.raised : Theme.panel;
+                                    inner := HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 5px;
+                                        Text { text: reaction.face; font-family: Theme.emoji; font-size: 14px; color: Theme.text; vertical-alignment: center; }
+                                        Text { text: reaction.count; font-size: 14px; color: Theme.text; vertical-alignment: center; }
+                                    }
+                                    Press { label: reaction.code + ", " + reaction.count; chosen => { Act.react(root.it.id, reaction.code); } }
+                                }
+                            }
+                            if root.it.replies > 0 && !Ui.in-thread: HorizontalLayout {
+                                alignment: start;
+                                Rectangle {
+                                    height: Theme.touch ? 32px : 20px;
+                                    width: thread.preferred-width;
+                                    thread := HorizontalLayout {
+                                        spacing: 6px;
+                                        VerticalLayout { alignment: center; Icon { size: 14px; source: @image-url("icons/thread.svg"); colorize: open.has-hover ? Theme.text : Theme.dim; } }
+                                        Text {
+                                            text: root.it.replies == 1 ? "1 reply" : root.it.replies + " replies";
+                                            color: open.has-hover ? Theme.text : Theme.dim;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    open := Press { label: "Open the thread"; chosen => { Act.open-thread(root.it.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // within reach of a mouse; a finger holds the message instead. Inside the hovered area, so
+        // reaching for it does not take it away
+        if !Theme.touch && press.has-hover: Rectangle {
+            x: parent.width - self.width - 16px;
+            y: (root.it.day != "" ? 32px : 0px) + (root.it.reply-author != "" ? 24px : 0px) + (root.it.first ? 14px : -2px);
+            width: tools.preferred-width;
+            height: 32px;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.hover;
+            background: Theme.ground;
+            tools := HorizontalLayout {
+                padding: 4px;
+                Tool { icon: @image-url("icons/reply.svg"); label: "Reply"; clicked => { Act.message-act(root.it.id, "reply"); } }
+                if !Ui.in-thread: Tool { icon: @image-url("icons/thread.svg"); label: "Thread"; clicked => { Act.open-thread(root.it.id); } }
+                if root.it.mine && root.it.editable: Tool { icon: @image-url("icons/pencil.svg"); label: "Edit"; clicked => { Act.message-act(root.it.id, "edit"); } }
+                if root.it.mine: Tool { icon: @image-url("icons/trash.svg"); label: "Delete"; clicked => { Act.message-act(root.it.id, "delete"); } }
+                Tool { icon: @image-url("icons/smile.svg"); label: "React and more"; clicked => { Act.message-menu(root.it.id); } }
+            }
+        }
+    }
+}
+
+component History inherits Flickable {
+    // whether the latest message is kept in view, and the height before a change
+    property <bool> stuck: true;
+    property <length> before;
+    property <int> latest: Ui.to-end;
+
+    content-height: max(self.height, rows.preferred-height);
+    function settle() { self.content-y = self.height - self.content-height; }
+
+    changed latest => { self.stuck = true; self.settle(); }
+    changed height => { if (self.stuck) { self.settle(); } }
+    changed content-height => {
+        if (self.stuck) {
+            self.settle();
+        } else if (self.before > 0 && self.content-height > self.before && self.content-y > -120px) {
+            // older messages went in above: stay on the one being read
+            self.content-y -= self.content-height - self.before;
+        }
+        self.before = self.content-height;
+    }
+    flicked => {
+        self.stuck = self.content-y <= self.height - self.content-height + 24px;
+        if (self.content-y > -60px && Ui.has-older && !Ui.loading) { Act.older(); }
+    }
+
+    rows := VerticalLayout {
+        alignment: end;
+        padding-top: 16px;
+        padding-bottom: 10px;
+        if Ui.has-older: HorizontalLayout {
+            alignment: center;
+            padding-bottom: 8px;
+            Button { text: Ui.loading ? "Loading…" : "Older messages"; enabled: !Ui.loading; clicked => { Act.older(); } }
+        }
+        for row in Ui.messages: Message { it: row; }
+    }
+}
+
+component Box inherits Rectangle {
+    property <int> grab: Ui.to-box;
+    // never from under a sheet: what is typed for it would be sent to the channel
+    changed grab => { if (!Theme.touch && Ui.sheet == Sheet.none) { input.focus(); } }
+    background: Theme.panel;
+    min-height: whole.preferred-height;
+    whole := VerticalLayout {
+        Rectangle { height: 1px; background: Theme.line; }
+        if Ui.mode != "": HorizontalLayout {
+            height: 32px;
+            spacing: 6px;
+            padding-left: 20px;
+            padding-right: 8px;
+            Text { horizontal-stretch: 1; text: Ui.mode; color: Theme.dim; font-size: Theme.small; vertical-alignment: center; overflow: elide; }
+            IconButton { width: 32px; height: 32px; icon: @image-url("icons/close.svg"); label: "Cancel"; clicked => { Act.cancel-mode(); } }
+        }
+        HorizontalLayout {
+            height: min(180px, max(55px, input.preferred-height + 30px));
+            padding-left: 20px;
+            padding-right: 12px;
+            spacing: 6px;
+            scope := FocusScope {
+                horizontal-stretch: 1;
+                capture-key-pressed(event) => {
+                    // Enter sends; on a phone it is a new line, and the button sends
+                    if (event.text == Key.Return && !event.modifiers.shift && !Theme.touch) {
+                        Act.send();
+                        return accept;
+                    }
+                    if (event.text == Key.Escape && Ui.mode != "") {
+                        Act.cancel-mode();
+                        return accept;
+                    }
+                    reject
+                }
+                flick := Flickable {
+                    content-height: max(self.height, input.preferred-height + 30px);
+                    if input.text == "": Text {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        vertical-alignment: center;
+                        text: "Message \"" + Ui.title + "\"";
+                        color: Theme.dim.with-alpha(0.7);
+                        font-size: Theme.message;
+                        overflow: elide;
+                    }
+                    input := TextInput {
+                        width: 100%;
+                        height: flick.content-height;
+                        text <=> Ui.draft;
+                        single-line: false;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        color: Theme.text;
+                        font-size: Theme.message;
+                        selection-background-color: Theme.accent.with-alpha(0.35);
+                        selection-foreground-color: Theme.text;
+                        accessible-label: "Message";
+                        edited => { Act.typed(); }
+                        cursor-position-changed(at) => {
+                            if (at.y + flick.content-y < 0) { flick.content-y = -at.y; }
+                            if (at.y + 36px + flick.content-y > flick.height) { flick.content-y = flick.height - at.y - 36px; }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("icons/send.svg"); label: "Send"; on: Ui.draft != ""; enabled: Ui.draft != ""; clicked => { Act.send(); } }
+            }
+        }
+    }
+}
+
+export component Header inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> wide;
+    in property <bool> bare;
+    height: Theme.bar + 1px;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: root.narrow || Ui.in-thread ? 6px : 16px;
+        padding-right: 12px;
+        padding-bottom: 1px;
+        spacing: 8px;
+        if !root.bare && (root.narrow || Ui.in-thread): VerticalLayout {
+            alignment: center;
+            IconButton { icon: @image-url("icons/back.svg"); label: "Back"; clicked => { Act.back(); } }
+        }
+        if !root.bare: VerticalLayout {
+            alignment: center;
+            Icon { source: Ui.in-thread ? @image-url("icons/thread.svg") : Ui.is-person ? @image-url("icons/chats.svg") : @image-url("icons/hash.svg"); }
+        }
+        if !root.bare: Text { text: Ui.title; color: Theme.text; font-size: 16px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+        Text { horizontal-stretch: 1; text: root.bare ? "" : Ui.topic; color: Theme.dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+        Bell { }
+        VerticalLayout { alignment: center; IconButton { icon: @image-url("icons/search.svg"); label: "Go to (Ctrl+K)"; clicked => { Act.switcher(); } } }
+        if root.wide: VerticalLayout {
+            alignment: center;
+            IconButton { icon: @image-url("icons/members.svg"); label: "Members"; on: Ui.members-shown; clicked => { Act.toggle-members(); } }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}
+
+export component Chat inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> wide;
+    background: Theme.ground;
+    VerticalLayout {
+        Header { narrow: root.narrow; wide: root.wide; }
+        if Ui.trouble != "": HorizontalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Note { horizontal-stretch: 1; text: Ui.trouble; vertical-alignment: center; }
+            Button { text: "Try again"; clicked => { Act.retry(); } }
+        }
+        if Ui.trouble == "" && Ui.messages.length == 0: VerticalLayout {
+            padding: 16px;
+            alignment: start;
+            vertical-stretch: 0;
+            Note { text: Ui.loading ? "Loading messages…" : "No messages yet. Say something."; }
+        }
+        History { vertical-stretch: 1; }
+        if Ui.typing != "": HorizontalLayout {
+            padding-left: 20px;
+            Text { height: 22px; text: Ui.typing; color: Theme.dim; font-size: 12px; vertical-alignment: center; overflow: elide; }
+        }
+        Box { vertical-stretch: 0; }
+    }
+}
+
+export component Voice inherits Rectangle {
+    in property <bool> narrow;
+    background: Theme.ground;
+    VerticalLayout {
+        Header { narrow: root.narrow; }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            alignment: start;
+            Heading { text: "Voice opens in your browser"; }
+            Note { text: "This version of Shiver has no calls of its own. The server's web page has them; sign in there and join the channel."; }
+            HorizontalLayout { alignment: start; Button { text: "Open in browser"; primary: true; clicked => { Act.open-in-browser(); } } }
+        }
+    }
+}

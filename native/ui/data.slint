@@ -1,0 +1,213 @@
+// What src/app.rs puts on screen, and what the screen asks of it.
+
+export struct Mini { initials: string, icon: image, pictured: bool }
+
+export struct Tile {
+    id: string,
+    name: string,
+    initials: string,
+    icon: image,
+    pictured: bool,
+    badge: int,
+    folder: bool,
+    expanded: bool,
+    inside: bool,
+    active: bool,
+    offline: bool,
+    // a folder's first four servers, drawn small
+    members: int,
+    one: Mini,
+    two: Mini,
+    three: Mini,
+    four: Mini,
+}
+
+export enum RowKind { heading, text, voice, person }
+
+export struct ChannelRow {
+    kind: RowKind,
+    id: int,
+    name: string,
+    unread: int,
+    muted: bool,
+    active: bool,
+    shut: bool,
+    online: bool,
+    initials: string,
+    icon: image,
+    pictured: bool,
+}
+
+export struct FileRow {
+    name: string,
+    detail: string,
+    url: string,
+    image: bool,
+    ready: bool,
+    picture: image,
+    wide: length,
+    high: length,
+}
+
+export struct Reaction { code: string, face: string, count: int, mine: bool }
+
+export struct MessageRow {
+    id: int,
+    day: string,
+    first: bool,
+    online: bool,
+    mine: bool,
+    editable: bool,
+    author: string,
+    initials: string,
+    icon: image,
+    pictured: bool,
+    time: string,
+    body: styled-text,
+    has-body: bool,
+    links: int,
+    link: string,
+    edited: bool,
+    to-me: bool,
+    reply-author: string,
+    reply-text: string,
+    replies: int,
+    files: [FileRow],
+    reactions: [Reaction],
+}
+
+/// A line that leads somewhere: the inbox, direct messages and the switcher.
+export struct Lead {
+    key: string,
+    title: string,
+    place: string,
+    text: string,
+    time: string,
+    unread: int,
+    initials: string,
+    icon: image,
+    pictured: bool,
+}
+
+export struct Choice { id: string, label: string, danger: bool, on: bool }
+
+export enum View { welcome, chat, voice, inbox, people, settings }
+export enum Sheet { none, add, sign-in, menu, prompt, link, code, switcher }
+
+export global Ui {
+    in property <[Tile]> tiles;
+    in property <[ChannelRow]> channels;
+    in property <[MessageRow]> messages;
+    in property <[Lead]> leads;
+    in property <[Lead]> found;
+    in property <[Choice]> choices;
+    in property <[Choice]> faces;
+
+    in-out property <View> view: View.welcome;
+    in-out property <Sheet> sheet: Sheet.none;
+    /// on a phone: the conversation covers the lists
+    in-out property <bool> front;
+
+    in property <string> server-name;
+    in property <string> server-status;
+    in property <bool> server-online;
+    in property <bool> server-signed-out;
+
+    /// the sidebar lists this server's conversations rather than its channels
+    in property <bool> sidebar-dms;
+    in property <int> dms-unread;
+    in property <[ChannelRow]> members;
+    in property <bool> members-shown;
+    in property <string> me;
+    in property <string> me-initials;
+    in property <image> me-icon;
+    in property <bool> me-pictured;
+
+    in property <string> title;
+    in property <string> topic;
+    in property <bool> in-thread;
+    in property <bool> is-person;
+    in property <string> typing;
+    in property <bool> loading;
+    in property <bool> has-older;
+    in property <string> trouble;
+
+    in property <int> inbox-unread;
+    in property <int> people-unread;
+
+    in-out property <string> draft;
+    /// what the box is doing other than writing a new message
+    in property <string> mode;
+
+    in property <string> toast;
+    in property <bool> busy;
+    in property <string> sheet-title;
+    in property <string> sheet-text;
+    in property <string> sheet-error;
+    in-out property <string> sheet-value;
+    in property <string> sheet-origin;
+    in property <string> sheet-site;
+
+    in property <bool> notifications;
+    in property <[Choice]> looks;
+    in property <string> ground-hex;
+    in property <string> accent-hex;
+    in property <string> version;
+
+    /// a menu opens where the mouse is, on a desktop
+    in property <length> menu-x;
+    in property <length> menu-y;
+
+    /// the message under the mouse, or 0
+    in-out property <int> hovered;
+
+    /// raised to scroll to the latest message, and to put the cursor in the box
+    in property <int> to-end;
+    in property <int> to-box;
+}
+
+export global Act {
+    callback tile(id: string);
+    callback tile-menu(id: string);
+    callback channel(id: int);
+    callback channel-menu(id: int);
+    callback section(id: int);
+    callback toggle-dms();
+    callback toggle-members();
+    callback member(id: int);
+    callback lead(key: string);
+    callback show(view: View);
+    callback back();
+
+    callback send();
+    callback typed();
+    callback cancel-mode();
+    callback older();
+    callback retry();
+    callback message-menu(id: int);
+    /// one of a message's menu's choices, from its toolbar
+    callback message-act(id: int, what: string);
+    callback react(id: int, code: string);
+    callback open-thread(id: int);
+    callback link(url: string);
+    callback attachment(url: string);
+
+    callback add();
+    callback check-and-add(address: string, identity: string, password: string, keep: bool);
+    callback sign-in();
+    callback sign-in-with(password: string, keep: bool);
+    callback choose(id: string);
+    callback prompted(value: string);
+    callback link-answer(open: bool, always: bool);
+    callback close-sheet();
+    callback switcher();
+    callback search(text: string);
+    callback found-first();
+    callback copy(text: string);
+
+    callback toggle-notifications();
+    callback look(id: string);
+    callback colours(ground: string, accent: string);
+    callback clear-inbox();
+    callback open-in-browser();
+}

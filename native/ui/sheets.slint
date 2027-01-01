@@ -1,0 +1,279 @@
+import { Theme, Icon, IconButton, Press, Field, Switch, Face, Note, Heading, Button } from "theme.slint";
+import { Ui, Act, Sheet, View, Choice } from "data.slint";
+import { LeadRow } from "lists.slint";
+import { AboutSlint, Palette } from "std-widgets.slint";
+
+component Trouble inherits Text {
+    visible: self.text != "";
+    color: Theme.danger;
+    font-size: Theme.body;
+    wrap: word-wrap;
+}
+
+component Add inherits VerticalLayout {
+    private property <bool> keep: true;
+    function go() { Act.check-and-add(address.text, identity.text, password.text, root.keep); }
+    init => { address.grab(); }
+    spacing: 14px;
+    Heading { text: "Add a server"; }
+    Note { text: "Sign in with your account there. On a server that is open to everyone, a new username makes a new account."; }
+    address := Field { label: "Address"; hint: "chat.example.com"; accepted => { identity.grab(); } }
+    identity := Field { label: "Username"; accepted => { password.grab(); } }
+    password := Field { label: "Password"; secret: true; accepted => { root.go(); } }
+    Switch {
+        label: "Stay signed in";
+        note: "Keeps the password in this device's keychain, to sign in again when the session ends.";
+        on: root.keep;
+        toggled => { root.keep = !root.keep; }
+    }
+    if Ui.sheet-error != "": Trouble { text: Ui.sheet-error; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button { text: "Cancel"; clicked => { Act.close-sheet(); } }
+        Button { text: Ui.busy ? "Signing in…" : "Add server"; primary: true; enabled: !Ui.busy; clicked => { root.go(); } }
+    }
+}
+
+component SignIn inherits VerticalLayout {
+    private property <bool> keep: true;
+    function go() { Act.sign-in-with(password.text, root.keep); }
+    init => { password.grab(); }
+    spacing: 14px;
+    Heading { text: Ui.sheet-title; }
+    Note { text: Ui.sheet-text; }
+    password := Field { label: "Password"; secret: true; accepted => { root.go(); } }
+    Switch {
+        label: "Stay signed in";
+        note: "Keeps the password in this device's keychain, to sign in again when the session ends.";
+        on: root.keep;
+        toggled => { root.keep = !root.keep; }
+    }
+    if Ui.sheet-error != "": Trouble { text: Ui.sheet-error; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button { text: "Cancel"; clicked => { Act.close-sheet(); } }
+        Button { text: Ui.busy ? "Signing in…" : "Sign in"; primary: true; enabled: !Ui.busy; clicked => { root.go(); } }
+    }
+}
+
+component Menu inherits VerticalLayout {
+    if Ui.sheet-title != "": HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        Text { text: Ui.sheet-title; color: Theme.dim; font-size: Theme.small; font-weight: 600; wrap: word-wrap; }
+    }
+    if Ui.faces.length > 0: HorizontalLayout {
+        padding-bottom: 4px;
+        for face in Ui.faces: Rectangle {
+            height: Theme.touch ? 46px : 36px;
+            border-radius: 6px;
+            background: face.on || touch.has-hover ? Theme.hover : transparent;
+            Text { text: face.label; font-family: Theme.emoji; font-size: 18px; }
+            touch := Press { label: "React with " + face.id; chosen => { Act.choose("react:" + face.id); } }
+        }
+    }
+    for choice in Ui.choices: Rectangle {
+        height: Theme.touch ? 48px : 32px;
+        border-radius: 6px;
+        background: press.has-hover ? Theme.hover : transparent;
+        Text {
+            x: 10px;
+            width: parent.width - 36px;
+            text: choice.label;
+            color: choice.danger ? Theme.danger : Theme.text;
+            font-size: Theme.body;
+            overflow: elide;
+        }
+        if choice.on: Rectangle { x: parent.width - 20px; width: 8px; height: 8px; border-radius: 4px; background: Theme.accent; }
+        press := Press { label: choice.label; chosen => { Act.choose(choice.id); } }
+    }
+}
+
+component Prompt inherits VerticalLayout {
+    init => { value.grab(); }
+    spacing: 14px;
+    Heading { text: Ui.sheet-title; }
+    value := Field { hint: Ui.sheet-text; text <=> Ui.sheet-value; accepted => { Act.prompted(Ui.sheet-value); } }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button { text: "Cancel"; clicked => { Act.close-sheet(); } }
+        Button { text: "Save"; primary: true; enabled: Ui.sheet-value != ""; clicked => { Act.prompted(Ui.sheet-value); } }
+    }
+}
+
+component Link inherits VerticalLayout {
+    spacing: 14px;
+    Heading { text: "Open this link?"; }
+    Note { text: Ui.sheet-text; }
+    Button { text: "Open"; primary: true; clicked => { Act.link-answer(true, false); } }
+    Button { text: "Always for " + Ui.sheet-site; clicked => { Act.link-answer(true, true); } }
+    Button { text: "Cancel"; clicked => { Act.link-answer(false, false); } }
+}
+
+component Code inherits VerticalLayout {
+    spacing: 14px;
+    Heading { text: "Keep this recovery code"; }
+    Note { text: "Your new account on " + Ui.sheet-title + " has one recovery code. It is the only way to reset a forgotten password, and it is shown once."; }
+    Rectangle {
+        height: 52px;
+        border-radius: Theme.round;
+        background: Theme.ground;
+        border-width: 1px;
+        border-color: Theme.line;
+        TextInput {
+            width: parent.width - 24px;
+            text: Ui.sheet-value;
+            read-only: true;
+            single-line: true;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: Theme.text;
+            font-size: Theme.body;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button { text: "Copy"; clicked => { Act.copy(Ui.sheet-value); } }
+        Button { text: "I have saved it"; primary: true; clicked => { Act.close-sheet(); } }
+    }
+}
+
+component Switcher inherits VerticalLayout {
+    private property <int> at;
+    init => { query.grab(); }
+    spacing: 8px;
+    FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.DownArrow) { root.at = min(root.at + 1, max(0, Ui.found.length - 1)); return accept; }
+            if (event.text == Key.UpArrow) { root.at = max(root.at - 1, 0); return accept; }
+            reject
+        }
+        query := Field {
+            hint: "Go to a channel, a person or a server";
+            edited => { root.at = 0; Act.search(self.text); }
+            accepted => { if (Ui.found.length > 0) { Act.lead(Ui.found[root.at].key); } }
+        }
+    }
+    for lead[i] in Ui.found: Rectangle {
+        border-radius: Theme.round;
+        background: i == root.at ? Theme.raised : transparent;
+        LeadRow { lead: lead; chosen => { Act.lead(lead.key); } }
+    }
+    if Ui.found.length == 0: Note { text: "Nothing by that name on the servers you are connected to."; }
+}
+
+export component Sheets inherits Rectangle {
+    in property <length> below;
+    property <bool> menu: Ui.sheet == Sheet.menu;
+    // from the bottom under a thumb, at the mouse on a desktop
+    property <bool> low: Theme.touch && root.menu;
+    property <bool> here: !Theme.touch && root.menu;
+    property <bool> high: Ui.sheet == Sheet.switcher;
+    visible: Ui.sheet != Sheet.none;
+    background: root.here ? transparent : #00000080;
+
+    // a tap outside closes a sheet, but not one holding a code that is shown once
+    TouchArea { clicked => { if (Ui.sheet != Sheet.code) { Act.close-sheet(); } } scroll-event(_) => { accept } }
+
+    card := Rectangle {
+        width: min(root.width - (root.low ? 0px : 24px), root.high ? 560px : root.here ? 260px : root.low ? 640px : 420px);
+        height: min(root.height - 24px, inner.preferred-height);
+        x: root.here ? max(8px, min(Ui.menu-x, root.width - self.width - 8px)) : (root.width - self.width) / 2;
+        y: root.here ? max(8px, min(Ui.menu-y, root.height - self.height - 8px)) : root.low ? root.height - self.height : root.high ? min(90px, (root.height - self.height) / 2) : (root.height - self.height) / 2;
+        background: root.here ? Theme.raised : Theme.panel;
+        border-radius: root.here ? 8px : 12px;
+        border-width: 1px;
+        border-color: Theme.hover;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #00000080;
+        TouchArea { }
+        Flickable {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            content-height: inner.preferred-height;
+            inner := VerticalLayout {
+                width: card.width - 2px;
+                padding: root.here ? 4px : root.menu || root.high ? 12px : 24px;
+                padding-bottom: self.padding + (root.low ? root.below : 0px);
+                if Ui.sheet == Sheet.add: Add { }
+                if Ui.sheet == Sheet.sign-in: SignIn { }
+                if Ui.sheet == Sheet.menu: Menu { }
+                if Ui.sheet == Sheet.prompt: Prompt { }
+                if Ui.sheet == Sheet.link: Link { }
+                if Ui.sheet == Sheet.code: Code { }
+                if Ui.sheet == Sheet.switcher: Switcher { }
+            }
+        }
+    }
+}
+
+component Title inherits Text {
+    color: Theme.text;
+    font-size: Theme.body;
+    font-weight: 700;
+}
+
+export component Settings inherits Rectangle {
+    // Slint's own badge is drawn in Slint's own palette
+    property <bool> dark: Theme.dark;
+    function match-badge() { Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { root.match-badge(); }
+    changed dark => { root.match-badge(); }
+    background: Theme.ground;
+    VerticalLayout {
+        Rectangle {
+            height: Theme.bar;
+            background: Theme.panel;
+            HorizontalLayout {
+                padding-left: 16px;
+                spacing: 8px;
+                VerticalLayout { alignment: center; Icon { source: @image-url("icons/settings.svg"); } }
+                Text { horizontal-stretch: 1; text: "Settings"; color: Theme.text; font-size: 16px; font-weight: 600; vertical-alignment: center; }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: all.preferred-height;
+            all := VerticalLayout {
+                alignment: start;
+                padding: 20px;
+                spacing: 16px;
+                x: 0;
+                width: min(parent.width, 560px);
+                Title { text: "Colours"; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for look in Ui.looks: Button { text: look.label; primary: look.on; clicked => { Act.look(look.id); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    ground := Field { horizontal-stretch: 1; label: "Background"; text: Ui.ground-hex; accepted => { Act.colours(ground.text, accent.text); } }
+                    accent := Field { horizontal-stretch: 1; label: "Accent"; text: Ui.accent-hex; accepted => { Act.colours(ground.text, accent.text); } }
+                    VerticalLayout { alignment: end; Button { text: "Use"; clicked => { Act.colours(ground.text, accent.text); } } }
+                }
+                Rectangle { height: 1px; background: Theme.line; }
+                if !Theme.touch: Switch {
+                    label: "Desktop notifications";
+                    note: "When Shiver is not the window in front. Each server's menu says which messages count.";
+                    on: Ui.notifications;
+                    toggled => { Act.toggle-notifications(); }
+                }
+                if !Theme.touch: Rectangle { height: 1px; background: Theme.line; }
+                Title { text: "About"; }
+                Note { text: "Shiver Native " + Ui.version + ", an experiment: Shiver rebuilt in Rust without webviews. MIT licensed. Its interface toolkit is Slint."; }
+                HorizontalLayout { alignment: start; AboutSlint { width: 180px; } }
+            }
+        }
+    }
+}

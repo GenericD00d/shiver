@@ -1,0 +1,67 @@
+# A workspace of its own: an experiment must not move the shipping apps' lockfile, licences or checks.
+[workspace]
+
+[package]
+name = "shiver-native"
+description = "Shiver rebuilt in Rust from the socket to the pixels: one native client for desktop and Android"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+
+[lib]
+name = "shiver_native"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "shiver-native"
+path = "src/main.rs"
+
+[dependencies]
+# reused as they are: the origin rules, registry, rail, sign-in, links and limits are already Rust
+shiver-core = { path = "../shared/shiver-core" }
+emojis = "0.8"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-18", "unstable-winit-030"] }
+# as the shipping desktop app: the bundled roots, and the system's
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "stream"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-webpki-roots", "rustls-tls-native-roots"] }
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+notify-rust = "4"
+dirs = "6"
+env_logger = { version = "0.11", default-features = false }
+webbrowser = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-android-activity-06", "accessibility", "compat-1-18"] }
+# as the shipping Android app: the bundled roots only
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+keyring-core = "1"
+android-native-keyring-store = "2"
+android_logger = "0.15"
+webbrowser = "1"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

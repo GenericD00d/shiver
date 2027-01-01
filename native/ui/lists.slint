@@ -1,0 +1,473 @@
+import { Theme, Icon, IconButton, Press, Badge, Dot, Face, Note, Heading, Button } from "theme.slint";
+import { Ui, Act, Tile, Mini, ChannelRow, RowKind, View, Lead } from "data.slint";
+
+component MiniFace inherits Rectangle {
+    in property <Mini> mini;
+    width: 19px;
+    height: 19px;
+    border-radius: 5px;
+    clip: true;
+    background: Theme.hover;
+    if root.mini.pictured: Image { width: 100%; height: 100%; source: root.mini.icon; image-fit: cover; }
+    if !root.mini.pictured: Text { text: root.mini.initials; color: Theme.text; font-size: 9px; font-weight: 700; }
+}
+
+/// A server or a folder, as Shiver's rail draws them: ringed in the accent, twice as thick in front.
+component RailTile inherits Rectangle {
+    in property <Tile> tile;
+    property <bool> marker: root.tile.folder && root.tile.expanded;
+    property <length> size: root.tile.inside ? 40px : 48px;
+    property <length> ring: root.marker ? 1px : root.tile.active ? 2px : 1px;
+    property <length> high: root.marker ? 20px : root.size;
+    height: root.high + 8px;
+    background: root.tile.inside ? Theme.ground.with-alpha(0.6) : transparent;
+
+    Rectangle {
+        width: root.size + root.ring * 2;
+        height: root.high + root.ring * 2;
+        border-radius: (root.marker ? 10px : press.has-hover || root.tile.active ? 14px : root.tile.inside ? 13px : 16px) + root.ring;
+        border-width: root.ring;
+        border-color: Theme.accent;
+        background: press.has-hover ? Theme.hover : Theme.raised;
+        clip: true;
+        animate border-radius { duration: 120ms; easing: ease; }
+
+        if root.marker: Rectangle { width: 16px; height: 3px; border-radius: 2px; background: Theme.dim; }
+        if root.tile.folder && !root.tile.expanded: Rectangle {
+            width: 40px;
+            height: 40px;
+            if root.tile.members > 0: MiniFace { x: 0; y: 0; mini: root.tile.one; }
+            if root.tile.members > 1: MiniFace { x: 21px; y: 0; mini: root.tile.two; }
+            if root.tile.members > 2: MiniFace { x: 0; y: 21px; mini: root.tile.three; }
+            if root.tile.members > 3: MiniFace { x: 21px; y: 21px; mini: root.tile.four; }
+        }
+        if !root.tile.folder && root.tile.pictured: Image {
+            width: root.size;
+            height: root.size;
+            source: root.tile.icon;
+            image-fit: cover;
+        }
+        if !root.tile.folder && !root.tile.pictured: Text {
+            text: root.tile.initials;
+            color: Theme.text;
+            font-size: root.tile.inside ? 14px : 16px;
+            font-weight: 600;
+        }
+        if root.tile.offline: Rectangle {
+            width: root.size;
+            height: root.size;
+            background: #00000080;
+            Image { width: 100%; height: 100%; source: @image-url("icons/offline.svg"); }
+        }
+    }
+    Badge {
+        tiny: true;
+        x: (parent.width + root.size) / 2 + 2px - self.width;
+        y: 2px;
+        count: root.tile.badge;
+    }
+    press := Press {
+        label: root.tile.name + (root.tile.badge > 0 ? ", " + root.tile.badge + " unread" : "") + (root.tile.offline ? ", offline" : "");
+        chosen => { Act.tile(root.tile.id); }
+        menu => { Act.tile-menu(root.tile.id); }
+    }
+}
+
+component RailButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    in property <int> count;
+    callback clicked();
+    height: 56px;
+    Rectangle {
+        width: 48px;
+        height: 48px;
+        border-radius: press.has-hover || root.on ? 14px : 16px;
+        border-width: root.on ? 2px : 0px;
+        border-color: Theme.accent;
+        background: press.has-hover ? Theme.hover : Theme.raised;
+        animate border-radius { duration: 120ms; easing: ease; }
+        Icon { size: 20px; source: root.icon; colorize: Theme.accent; }
+    }
+    Badge { tiny: true; x: parent.width / 2 + 26px - self.width; y: 2px; count: root.count; }
+    press := Press {
+        label: root.label + (root.count > 0 ? ", " + root.count + " unread" : "");
+        chosen => { root.clicked(); }
+    }
+}
+
+export component Rail inherits Rectangle {
+    width: 72px;
+    background: Theme.rail;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        RailButton {
+            icon: @image-url("icons/chats.svg");
+            label: "Direct messages";
+            on: Ui.view == View.people;
+            count: Ui.people-unread;
+            clicked => { Act.show(View.people); }
+        }
+        Rectangle { height: 9px; Rectangle { width: 32px; height: 1px; background: Theme.hover; } }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: tiles.preferred-height;
+            tiles := VerticalLayout {
+                alignment: start;
+                for tile in Ui.tiles: RailTile { tile: tile; }
+                RailButton {
+                    icon: @image-url("icons/plus.svg");
+                    label: "Add a server";
+                    clicked => { Act.add(); }
+                }
+            }
+        }
+        RailButton {
+            icon: @image-url("icons/settings.svg");
+            label: "Settings";
+            on: Ui.view == View.settings;
+            clicked => { Act.show(View.settings); }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+}
+
+/// The bell: what arrived on every server.
+export component Bell inherits Rectangle {
+    width: Theme.target;
+    IconButton { icon: @image-url("icons/bell.svg"); label: "Inbox, " + Ui.inbox-unread + " unread"; on: Ui.view == View.inbox; clicked => { Act.show(View.inbox); } }
+    Badge { tiny: true; x: parent.width - self.width; y: (parent.height - Theme.target) / 2 - 1px; count: Ui.inbox-unread; }
+}
+
+component Row inherits Rectangle {
+    in property <ChannelRow> it;
+    height: root.it.kind == RowKind.heading ? Theme.row + 14px : root.it.kind == RowKind.person ? Theme.row + 6px : Theme.row + 2px;
+
+    if root.it.kind == RowKind.heading: Rectangle {
+        y: 12px;
+        height: parent.height - 12px;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 4px;
+            VerticalLayout {
+                alignment: center;
+                Icon { size: 16px; source: @image-url("icons/down.svg"); transform-rotation: root.it.shut ? -90deg : 0deg; }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.it.name;
+                vertical-alignment: center;
+                color: Theme.dim;
+                font-size: Theme.small;
+                font-weight: 600;
+                overflow: elide;
+            }
+        }
+        Press { label: root.it.name + (root.it.shut ? ", shut" : ", open"); chosen => { Act.section(root.it.id); } }
+    }
+    if root.it.kind != RowKind.heading: Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 2px;
+        border-radius: 6px;
+        background: root.it.active || press.has-hover ? Theme.raised : transparent;
+        opacity: root.it.muted && !root.it.active ? 0.5 : 1;
+        press := Press {
+            label: root.it.name + (root.it.unread > 0 ? ", " + root.it.unread + " unread" : "") + (root.it.muted ? ", muted" : "");
+            chosen => { Act.channel(root.it.id); }
+            menu => { Act.channel-menu(root.it.id); }
+        }
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 8px;
+            if root.it.kind != RowKind.person: VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: root.it.kind == RowKind.voice ? @image-url("icons/voice.svg") : @image-url("icons/hash.svg");
+                    colorize: root.it.active ? Theme.text : Theme.dim;
+                }
+            }
+            if root.it.kind == RowKind.person: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    Face { size: 24px; picture: root.it.icon; pictured: root.it.pictured; initials: root.it.initials; }
+                    Dot { x: 14px; y: 14px; online: root.it.online; }
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.it.name;
+                vertical-alignment: center;
+                color: root.it.active || press.has-hover ? Theme.text : Theme.dim;
+                font-size: Theme.body;
+                overflow: elide;
+            }
+            if root.it.muted: VerticalLayout {
+                alignment: center;
+                Icon { size: 14px; source: @image-url("icons/muted.svg"); }
+            }
+            if root.it.unread > 0 && !root.it.muted: VerticalLayout {
+                alignment: center;
+                Badge { count: root.it.unread; }
+            }
+        }
+    }
+}
+
+export component Channels inherits Rectangle {
+    in property <bool> narrow;
+    background: Theme.panel;
+    VerticalLayout {
+        HorizontalLayout {
+            height: Theme.bar;
+            padding-left: 16px;
+            padding-right: 12px;
+            spacing: 4px;
+            Text {
+                horizontal-stretch: 1;
+                text: Ui.server-name;
+                color: Theme.text;
+                font-size: 16px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.narrow: Bell { }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("icons/menu.svg"); label: "Server menu"; clicked => { Act.tile-menu(""); } }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        if Ui.server-signed-out: VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            alignment: start;
+            Note { text: Ui.server-status; }
+            Button { text: "Sign in"; primary: true; clicked => { Act.sign-in(); } }
+        }
+        if !Ui.server-signed-out: VerticalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            Rectangle {
+                height: Theme.row + 2px;
+                Rectangle {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    height: parent.height - 2px;
+                    border-radius: 6px;
+                    border-width: Ui.sidebar-dms ? 1px : 0px;
+                    border-color: Theme.dim.with-alpha(0.6);
+                    background: Ui.sidebar-dms || dms.has-hover ? Theme.raised : transparent;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("icons/chats.svg"); colorize: Ui.sidebar-dms ? Theme.text : Theme.dim; } }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Direct Messages";
+                            color: Ui.sidebar-dms || dms.has-hover ? Theme.text : Theme.dim;
+                            font-size: Theme.body;
+                            vertical-alignment: center;
+                        }
+                        if Ui.dms-unread > 0: VerticalLayout { alignment: center; Badge { count: Ui.dms-unread; } }
+                        if Ui.sidebar-dms: VerticalLayout { alignment: center; Icon { source: @image-url("icons/close.svg"); colorize: Theme.text; } }
+                    }
+                    dms := Press { label: "Direct messages on this server"; chosen => { Act.toggle-dms(); } }
+                }
+            }
+        }
+        if !Ui.server-signed-out: Rectangle { height: 1px; background: Theme.line; }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                alignment: start;
+                padding-bottom: 12px;
+                for row in Ui.channels: Row { it: row; }
+                if Ui.channels.length == 0 && Ui.sidebar-dms: HorizontalLayout {
+                    padding: 16px;
+                    Note { text: "No conversations on this server yet."; }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        // who you are here, where Sharkord has it
+        HorizontalLayout {
+            height: 55px;
+            padding-left: 12px;
+            padding-right: 8px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    Face { size: 32px; picture: Ui.me-icon; pictured: Ui.me-pictured; initials: Ui.me-initials; }
+                    Dot { x: 21px; y: 21px; online: Ui.server-online; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: Ui.me; color: Theme.text; font-size: 14px; font-weight: 500; overflow: elide; }
+                Text { text: Ui.server-status; color: Theme.dim; font-size: 12px; overflow: elide; }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton { icon: @image-url("icons/settings.svg"); label: "Settings"; clicked => { Act.show(View.settings); } }
+            }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+}
+
+export component Members inherits Rectangle {
+    width: 240px;
+    background: Theme.panel;
+    VerticalLayout {
+        HorizontalLayout {
+            height: Theme.bar;
+            padding-left: 16px;
+            Text { text: "Members — " + Ui.members.length; color: Theme.text; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: people.preferred-height;
+            people := VerticalLayout {
+                alignment: start;
+                padding: 8px;
+                for person in Ui.members: Rectangle {
+                    height: 48px;
+                    border-radius: 6px;
+                    background: press.has-hover ? Theme.raised : transparent;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 32px;
+                                height: 32px;
+                                Face { size: 32px; picture: person.icon; pictured: person.pictured; initials: person.initials; }
+                                Dot { x: 21px; y: 21px; online: person.online; }
+                            }
+                        }
+                        Text { horizontal-stretch: 1; text: person.name; color: Theme.text; font-size: 14px; vertical-alignment: center; overflow: elide; }
+                    }
+                    press := Press { label: "Message " + person.name; chosen => { Act.member(person.id); } }
+                }
+            }
+        }
+    }
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+}
+
+export component LeadRow inherits Rectangle {
+    in property <Lead> lead;
+    callback chosen();
+    min-height: column.preferred-height;
+    border-radius: 6px;
+    background: press.has-hover ? Theme.raised : transparent;
+    press := Press {
+        label: root.lead.title + ", " + root.lead.place + ": " + root.lead.text;
+        chosen => { root.chosen(); }
+    }
+    column := HorizontalLayout {
+        padding: 8px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Face { size: Theme.touch ? 40px : 32px; picture: root.lead.icon; pictured: root.lead.pictured; initials: root.lead.initials; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: root.lead.title; color: Theme.text; font-size: Theme.body; font-weight: 500; overflow: elide; }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.lead.place;
+                    color: Theme.dim;
+                    font-size: Theme.small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text { text: root.lead.time; color: Theme.dim; font-size: Theme.small; vertical-alignment: center; }
+            }
+            if root.lead.text != "": Text {
+                text: root.lead.text;
+                color: root.lead.unread > 0 ? Theme.text : Theme.dim;
+                font-size: Theme.body;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            width: root.lead.unread > 0 ? self.preferred-width : 0px;
+            if root.lead.unread > 0: Badge { count: root.lead.unread; }
+        }
+    }
+}
+
+/// The inbox, and everyone you talk to, across every server.
+export component Leads inherits Rectangle {
+    in property <bool> inbox;
+    background: Theme.ground;
+    VerticalLayout {
+        Rectangle {
+            height: Theme.bar;
+            background: Theme.panel;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 12px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon { source: root.inbox ? @image-url("icons/bell.svg") : @image-url("icons/chats.svg"); }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.inbox ? "Inbox" : "Direct Messages";
+                    color: Theme.text;
+                    font-size: 16px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if root.inbox && Ui.leads.length > 0: VerticalLayout {
+                    alignment: center;
+                    Button { text: "Clear"; clicked => { Act.clear-inbox(); } }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        if Ui.leads.length == 0: VerticalLayout {
+            padding: 16px;
+            alignment: start;
+            Note {
+                text: root.inbox ? "Nothing new. Messages from every server land here as they arrive."
+                    : "No conversations yet. Pick someone from a server's member list to start one.";
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: rows.preferred-height;
+            rows := VerticalLayout {
+                alignment: start;
+                padding: 8px;
+                for lead in Ui.leads: LeadRow { lead: lead; chosen => { Act.lead(lead.key); } }
+            }
+        }
+    }
+}

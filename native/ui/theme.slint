@@ -1,0 +1,297 @@
+// The look: every colour and size in one place, and the controls drawn with them.
+
+export global Theme {
+    // set from the user's colours by src/app.rs; these are Sharkord's own
+    in property <color> ground: #0a0a0a;
+    in property <color> rail: #171717;
+    in property <color> panel: #171717;
+    in property <color> raised: #262626;
+    in property <color> hover: #333333;
+    in property <color> line: #232323;
+    in property <color> text: #fafafa;
+    in property <color> dim: #a1a1a1;
+    in property <color> accent: #e5e5e5;
+    in property <color> on-accent: #171717;
+    in property <color> danger: #ff6467;
+    in property <bool> dark: true;
+    out property <color> online: #00c950;
+    out property <color> away: #6a7282;
+
+    // the system's colour emoji, which a fallback may pass over for a plain one
+    in property <string> emoji;
+
+    // finger-sized targets on a phone
+    in property <bool> touch: false;
+    out property <length> target: root.touch ? 44px : 32px;
+    out property <length> row: root.touch ? 44px : 32px;
+    out property <length> bar: root.touch ? 56px : 48px;
+    out property <length> body: root.touch ? 16px : 14px;
+    out property <length> message: 16px;
+    out property <length> small: root.touch ? 13px : 12px;
+    out property <length> round: 8px;
+}
+
+export component Icon inherits Image {
+    in property <length> size: 16px;
+    width: root.size;
+    height: root.size;
+    colorize: Theme.dim;
+    image-fit: contain;
+}
+
+/// A press, a right-click, or a hold that stands for one.
+export component Press inherits TouchArea {
+    in property <string> label;
+    callback chosen();
+    callback menu();
+    property <bool> held;
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.chosen(); }
+    mouse-cursor: pointer;
+
+    hold := Timer {
+        interval: 450ms;
+        running: root.pressed && !root.held;
+        triggered => {
+            root.held = true;
+            root.menu();
+        }
+    }
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            root.held = false;
+            if (event.button == PointerEventButton.right) {
+                root.held = true;
+                root.menu();
+            }
+        }
+    }
+    clicked => {
+        if (!root.held) { root.chosen(); }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: Theme.target;
+    height: Theme.target;
+    border-radius: Theme.round;
+    background: root.on ? Theme.raised : press.has-hover && root.enabled ? Theme.raised.with-alpha(0.6) : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+
+    Icon {
+        source: root.icon;
+        colorize: root.on ? Theme.accent : press.has-hover ? Theme.text : Theme.dim;
+    }
+    press := Press {
+        enabled: root.enabled;
+        label: root.label;
+        chosen => { root.clicked(); }
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: Theme.touch ? 46px : 36px;
+    min-width: words.preferred-width + 32px;
+    border-radius: Theme.round;
+    border-width: root.primary || focus.has-focus ? 1px : 1px;
+    border-color: focus.has-focus ? Theme.accent : root.primary ? Theme.accent : Theme.hover;
+    background: root.primary ? (press.has-hover ? Theme.accent.mix(Theme.text, 0.85) : Theme.accent)
+        : press.has-hover ? Theme.raised : transparent;
+    opacity: root.enabled ? 1 : 0.5;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    words := Text {
+        text: root.text;
+        font-size: Theme.body;
+        font-weight: 500;
+        color: root.danger ? Theme.danger : root.primary ? Theme.on-accent : Theme.text;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        press := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> secret;
+    in-out property <string> text <=> input.text;
+    callback accepted();
+    callback edited();
+    public function grab() { input.focus(); }
+
+    spacing: 5px;
+    if root.label != "": Text {
+        text: root.label;
+        color: Theme.text;
+        font-size: Theme.body;
+        font-weight: 500;
+    }
+    Rectangle {
+        height: Theme.touch ? 46px : 36px;
+        border-radius: Theme.round;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.dim : Theme.hover;
+        background: Theme.raised.mix(Theme.panel, 0.7);
+        clip: true;
+
+        if input.text == "": Text {
+            x: 12px;
+            width: parent.width - 24px;
+            text: root.hint;
+            color: Theme.dim.with-alpha(0.7);
+            font-size: Theme.body;
+            overflow: elide;
+        }
+        input := TextInput {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            color: Theme.text;
+            font-size: Theme.body;
+            selection-background-color: Theme.accent.with-alpha(0.35);
+            selection-foreground-color: Theme.text;
+            input-type: root.secret ? InputType.password : InputType.text;
+            accessible-label: root.label == "" ? root.hint : root.label;
+            accessible-placeholder-text: root.hint;
+            accepted => { root.accepted(); }
+            edited => { root.edited(); }
+        }
+    }
+}
+
+export component Switch inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> note;
+    in property <bool> on;
+    callback toggled();
+
+    spacing: 16px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        horizontal-stretch: 1;
+        Text { text: root.label; color: Theme.text; font-size: Theme.body; wrap: word-wrap; }
+        if root.note != "": Text { text: root.note; color: Theme.dim; font-size: Theme.small; wrap: word-wrap; }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        Rectangle {
+            width: 42px;
+            height: 24px;
+            border-radius: 12px;
+            background: root.on ? Theme.accent : Theme.raised;
+            border-width: 1px;
+            border-color: root.on ? Theme.accent : Theme.line;
+            animate background { duration: 120ms; }
+            Rectangle {
+                x: root.on ? parent.width - self.width - 4px : 4px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: root.on ? Theme.on-accent : Theme.dim;
+                animate x { duration: 120ms; easing: ease-out; }
+            }
+            TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+            accessible-role: switch;
+            accessible-label: root.label;
+            accessible-checkable: true;
+            accessible-checked: root.on;
+            accessible-action-default => { root.toggled(); }
+        }
+    }
+}
+
+/// How many are unread: Sharkord's pale badge.
+export component Badge inherits Rectangle {
+    in property <int> count;
+    in property <bool> tiny;
+    visible: root.count > 0;
+    height: root.tiny ? 16px : 20px;
+    width: max(root.height, number.preferred-width + (root.tiny ? 8px : 12px));
+    border-radius: root.height / 2;
+    background: Theme.text;
+    number := Text {
+        text: root.count > 99 ? "99+" : root.count;
+        color: Theme.panel;
+        font-size: root.tiny ? 9px : 12px;
+        font-weight: root.tiny ? 700 : 500;
+    }
+}
+
+/// Green for here, grey for not, cut out of the face it is on.
+export component Dot inherits Rectangle {
+    in property <bool> online;
+    in property <color> behind: Theme.panel;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background: root.behind;
+    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.online ? Theme.online : Theme.away; }
+}
+
+/// A picture, or the initials until there is one.
+export component Face inherits Rectangle {
+    in property <image> picture;
+    in property <bool> pictured;
+    in property <string> initials;
+    in property <length> size: 36px;
+    in property <length> corner: root.size / 2;
+
+    width: root.size;
+    height: root.size;
+    border-radius: root.corner;
+    background: Theme.raised;
+    clip: true;
+    if root.pictured: Image { width: 100%; height: 100%; source: root.picture; image-fit: cover; }
+    if !root.pictured: Text {
+        text: root.initials;
+        color: Theme.text;
+        font-size: max(9px, root.size * 0.35);
+        font-weight: 400;
+    }
+}
+
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: 18px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+export component Note inherits Text {
+    color: Theme.dim;
+    font-size: Theme.body;
+    wrap: word-wrap;
+}

@@ -1,0 +1,118 @@
+import { Theme, Note, Heading, Button } from "theme.slint";
+import { Ui, Act, View, Sheet } from "data.slint";
+import { Rail, Channels, Leads, Members } from "lists.slint";
+import { Chat, Voice, Header } from "chat.slint";
+import { Sheets, Settings } from "sheets.slint";
+
+export { Theme, Ui, Act }
+
+component Welcome inherits Rectangle {
+    in property <bool> empty;
+    background: Theme.ground;
+    if !root.empty: Header { x: 0; y: 0; width: 100%; bare: true; }
+    VerticalLayout {
+        alignment: center;
+        padding: 28px;
+        spacing: 14px;
+        Heading { horizontal-alignment: center; text: root.empty ? "Add your first server" : "Pick a channel"; }
+        Note {
+            horizontal-alignment: center;
+            text: root.empty ? "Shiver keeps all your Sharkord servers in one place, each with its own account."
+                : "Choose one on the left, or press Ctrl+K to go anywhere.";
+        }
+        if root.empty: HorizontalLayout {
+            alignment: center;
+            Button { text: "Add a server"; primary: true; clicked => { Act.add(); } }
+        }
+    }
+}
+
+component Content inherits Rectangle {
+    in property <bool> narrow;
+    in property <bool> wide;
+    if Ui.view == View.chat: Chat { width: 100%; height: 100%; narrow: root.narrow; wide: root.wide; }
+    if Ui.view == View.voice: Voice { width: 100%; height: 100%; narrow: root.narrow; }
+    if Ui.view == View.welcome: Welcome { width: 100%; height: 100%; empty: Ui.tiles.length == 0; }
+    if Ui.view == View.inbox: Leads { width: 100%; height: 100%; inbox: true; }
+    if Ui.view == View.people: Leads { width: 100%; height: 100%; inbox: false; }
+    if Ui.view == View.settings: Settings { width: 100%; height: 100%; }
+}
+
+export component App inherits Window {
+    title: "Shiver Native";
+    icon: @image-url("icons/shiver.png");
+    preferred-width: 1120px;
+    preferred-height: 740px;
+    min-width: 320px;
+    min-height: 420px;
+    background: Theme.rail;
+    default-font-size: Theme.body;
+    forward-focus: keys;
+
+    // put in the clipboard by way of a text input, which is what Slint offers
+    public function copy(text: string) { clip.text = text; clip.select-all(); clip.copy(); }
+    clip := TextInput { visible: false; width: 1px; height: 1px; }
+
+    out property <bool> narrow: self.width < 760px;
+    property <bool> wide: self.width >= 980px;
+    property <bool> lists: Ui.view == View.chat || Ui.view == View.voice || Ui.view == View.welcome;
+    property <length> foot: max(self.safe-area-insets.bottom, self.virtual-keyboard-size.height);
+
+    // Escape and the shortcuts need something focused, and a sheet takes its field with it as it goes
+    property <Sheet> sheet: Ui.sheet;
+    changed sheet => {
+        if (root.sheet == Sheet.menu || root.sheet == Sheet.link || (root.sheet == Sheet.none && Ui.view != View.chat)) { keys.focus(); }
+    }
+
+    keys := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.modifiers.control && event.text == "k") { Act.switcher(); return accept; }
+            if (event.text == Key.Escape && Ui.sheet != Sheet.none && Ui.sheet != Sheet.code) { Act.close-sheet(); return accept; }
+            reject
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Back) {
+                if (Ui.sheet != Sheet.none) { Act.close-sheet(); return accept; }
+                if (root.narrow && (Ui.front || Ui.in-thread)) { Act.back(); return accept; }
+            }
+            reject
+        }
+        HorizontalLayout {
+            // placed by hand, so the window's size never depends on what its width chose to show
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            padding-top: root.safe-area-insets.top;
+            padding-bottom: root.foot;
+            padding-left: root.safe-area-insets.left;
+            padding-right: root.safe-area-insets.right;
+            if !(root.narrow && Ui.front && root.lists): Rail { }
+            if root.lists && Ui.tiles.length > 0 && (!root.narrow || !Ui.front): Channels {
+                width: root.narrow ? root.width - 72px - root.safe-area-insets.left - root.safe-area-insets.right : 288px;
+                narrow: root.narrow;
+            }
+            if !root.narrow || Ui.front || !root.lists || Ui.tiles.length == 0: Content { horizontal-stretch: 1; narrow: root.narrow; wide: root.wide; }
+            if root.wide && Ui.members-shown && Ui.view == View.chat: Members { }
+        }
+        if Ui.toast != "": Rectangle {
+            y: parent.height - self.height - root.foot - 84px;
+            width: min(parent.width - 24px, words.preferred-width + 36px);
+            height: words.preferred-height + 22px;
+            border-radius: 10px;
+            background: Theme.raised;
+            border-width: 1px;
+            border-color: Theme.line;
+            words := Text {
+                width: min(root.width - 60px, self.preferred-width);
+                text: Ui.toast;
+                color: Theme.text;
+                font-size: Theme.body;
+                wrap: word-wrap;
+                accessible-role: text;
+                accessible-label: self.text;
+            }
+        }
+        Sheets { width: 100%; height: parent.height - root.virtual-keyboard-size.height; y: 0; below: root.safe-area-insets.bottom; }
+    }
+}
